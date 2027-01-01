@@ -7,9 +7,16 @@ test('maže jen vlastní cache a bez připojení ukáže přihlášení', async 
   await page.evaluate(() => Promise.all(['mtb-v9', 'knihovna-v1'].map((n) => caches.open(n))));
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['mtb-v9', 'knihovna-v2']);
+  await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['mtb-v9', 'knihovna-v3']);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // čtečka kódů se nestahuje při startu, ale po prvním použití funguje i bez připojení
+  const vCache = () => page.evaluate(async () => (await (await caches.open('knihovna-v3')).keys()).filter((r) => r.url.endsWith('.wasm')).length);
+  expect(await vCache()).toBe(0);
+  const velikost = () => page.evaluate(async () => (await (await fetch('vendor/zxing_reader.wasm')).arrayBuffer()).byteLength);
+  const puvodni = await velikost();
+  await expect.poll(vCache).toBe(1);
   await context.setOffline(true);
+  expect(await velikost()).toBe(puvodni);
   await page.reload();
   await expect(page.locator('#f_email')).toBeVisible();
   expect(await page.evaluate(() => document.fonts.load("600 20px 'EB Garamond'").then((f) => f.length))).toBeGreaterThan(0);

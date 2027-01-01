@@ -58,7 +58,7 @@ test('od prázdného soupisu: místo s místnostmi, kniha, detail, obnovení str
   expect(store.mista.map((m) => m.nazev)).toEqual(['Dům']);
   expect(store.mistnosti.map((m) => m.nazev)).toEqual(['Obývací pokoj', 'Chodba']);
 
-  await jdi(page, '#/pridat');
+  await jdi(page, '#/pridat/rucne');
   await tl(page, 'Uložit').click();
   await expect(page.locator('#e_nazev')).toHaveText('Napiš název knihy.');
   await page.locator('#f_nazev').fill(' Poslední   maják ');
@@ -101,7 +101,7 @@ test('výběr místa: počty, filtr seznamu, pamatuje si zařízení', async ({ 
   await page.reload();
   await expect(page.locator('#seznam')).toContainText('Zahrada');
   await expect(page.locator('#seznam')).not.toContainText('Kocour');
-  await jdi(page, '#/pridat');
+  await jdi(page, '#/pridat/rucne');
   await expect(page.locator('#f_mistnost_id option:checked')).toHaveText('Obývací pokoj');
 });
 
@@ -154,7 +154,7 @@ test('místo, kam mezitím někdo přidal knihu, nejde smazat', async ({ page })
 
 test('regál a police: nabídka použitých názvů a sjednocení zápisu', async ({ page }) => {
   const { store } = await pripravena(page);
-  await jdi(page, '#/pridat');
+  await jdi(page, '#/pridat/rucne');
   await page.locator('#f_nazev').fill('Vlak do Nikam');
   await page.locator('#f_mistnost_id').selectOption({ label: 'Obývací pokoj' });
   await expect(page.locator('#n_regal button')).toHaveText(['Regál 1']);
@@ -174,7 +174,7 @@ test('regál a police: nabídka použitých názvů a sjednocení zápisu', asyn
 
 test('kniha, kterou už máte: upozorní a nechá rozhodnout', async ({ page }) => {
   const { store } = await pripravena(page);
-  await jdi(page, '#/pridat');
+  await jdi(page, '#/pridat/rucne');
   await page.locator('#f_nazev').fill('zahrada za MLHOU');
   await page.locator('#f_autor').fill('Jana Vzorova');
   await tl(page, 'Uložit').click();
@@ -261,7 +261,7 @@ test('mazání knihy: potvrzení, změněnou nesmaže', async ({ page }) => {
 test('ztracená odpověď při ukládání: druhý pokus knihu nezdvojí', async ({ page }) => {
   ocekavane = /Failed to load|access control|fetch|409|ERR_|knihovna\]/;
   const { store, rest } = await pripravena(page);
-  await jdi(page, '#/pridat');
+  await jdi(page, '#/pridat/rucne');
   await page.locator('#f_nazev').fill('Vlak do Nikam');
   rest.selhani['POST knihy'] = 'ztracena';
   await tl(page, 'Uložit').click();
@@ -276,7 +276,7 @@ test('ztracená odpověď při ukládání: druhý pokus knihu nezdvojí', async
 
 test('rozepsaný formulář se bez dotazu neztratí', async ({ page }) => {
   await pripravena(page);
-  await jdi(page, '#/pridat');
+  await jdi(page, '#/pridat/rucne');
   await page.locator('#f_nazev').fill('Rozepsaná');
   await page.getByRole('link', { name: 'Knihy', exact: true }).click();
   await tl(page, 'Pokračovat v psaní').click();
@@ -373,7 +373,7 @@ test('ukázka ?demo=1 nic neposílá a všechny obrazovky drží šířku v obou
   const { hlavicky, cizi, auth } = await mockSupabase(page);
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
-    for (const x of ['#/', '#/pridat', '#/prodej', '#/mista', '#/nastaveni', '#/kniha/k0', '#/kniha/k0/uprava', '#/kniha/k0/presun']) {
+    for (const x of ['#/', '#/pridat', '#/pridat/rucne', '#/prodej', '#/mista', '#/nastaveni', '#/kniha/k0', '#/kniha/k0/uprava', '#/kniha/k0/presun']) {
       await page.goto('/?demo=1' + x);
       await page.reload();
       await expect(page.locator('h1')).toBeVisible();

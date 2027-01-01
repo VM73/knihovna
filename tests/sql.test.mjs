@@ -113,6 +113,27 @@ test('service_role nemá ke schématu přístup', async () => {
   try { await chyba(db.query('select * from knihovna.knihy'), /permission denied/); } finally { await db.exec('reset role'); }
 });
 
+test('vynulování číslování: s víc než 1 knihou se zastaví, s 1 nebo 0 začne od K0001', async () => {
+  const cisla = async () => (await db.query('select cislo::int c, nazev from knihovna.knihy order by 1')).rows;
+  const ostatni = async () => JSON.stringify([(await db.query('select * from knihovna.mista order by id')).rows, (await db.query('select * from knihovna.mistnosti order by id')).rows, (await db.query('select * from knihovna.zanry order by id')).rows]);
+  const vloz = (nazev) => jako(A, `insert into knihovna.knihy (nazev, misto_id) values ($1, $2) returning cislo::int c`, [nazev, doma]);
+  const pred = await cisla(), predOstatni = await ostatni();
+  assert.ok(pred.length > 1);
+  await chyba(db.exec(sql('vynulovani_cislovani.sql')), /nic se nezmenilo: v soupisu je \d+ knih/);
+  await db.exec('rollback');
+  assert.deepEqual(await cisla(), pred);
+  assert.ok((await vloz('Další'))[0].c > pred.at(-1).c, 'číslování po zastavení pokračuje');
+  await db.exec('delete from knihovna.knihy'); await vloz('Jediná zkušební');
+  for (const nazev of ['První skutečná', 'Znovu z prázdného']) {
+    const r = await db.exec(sql('vynulovani_cislovani.sql'));
+    assert.deepEqual(JSON.parse(JSON.stringify(r.at(-1).rows[0], (k, v) => typeof v === 'bigint' ? Number(v) : v)), { knih: 0, pristi_cislo: 1 });
+    assert.equal((await vloz(nazev))[0].c, 1);
+    if (nazev.startsWith('První')) await db.exec('delete from knihovna.knihy');
+  }
+  assert.equal((await vloz('Druhá'))[0].c, 2);
+  assert.equal(await ostatni(), predOstatni);
+});
+
 test('rollback s knihami nic nesmaže, bez knih uklidí vše; cizí appka beze změny', async () => {
   const cizi = async () => JSON.stringify([await jako(C, 'select * from cizi.data'), await jako(A, 'select * from cizi.data'),
     (await db.query(`select nspname, nspacl::text from pg_namespace where nspname in ('cizi','public','auth') order by 1`)).rows]);

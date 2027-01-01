@@ -73,12 +73,13 @@ test('obnova: 1 250 knih ze zálohy do prázdné databáze, všechna pole shodn�
     insert into knihovna.mista (nazev, poradi) values ('Dům', 1), ('Chalupa', 2);
     insert into knihovna.mistnosti (misto_id, nazev) select id, 'Ložnice' from knihovna.mista;
     insert into knihovna.knihy (nazev, autor, isbn, rok, kusu, misto_id, mistnost_id, zanr_id, regal, poznamka, pridal, upravil, vytvoreno, upraveno)
-    select 'Ukázka „' || n || '“ ěščř', case when n % 3 = 0 then 'Autor ' || n end, null, 1900 + n % 120, 1 + n % 2, r.misto_id, r.id,
+    select 'Ukázka „' || n || '“ ěščřžýáíé ĚŠČŘŽÝÁÍÉ ďťňúů', case when n % 3 = 0 then 'Autor ' || n end, null, 1900 + n % 120, 1 + n % 2, r.misto_id, r.id,
       (select id from knihovna.zanry order by poradi limit 1), 'Regál ' || n % 7, E'řádek 1\\nřádek 2 '' "', '${A}', '${B}', '2026-01-02 03:04:05.123456+00', '2026-05-06 07:08:09.654321+00'
     from generate_series(1, 1250) n join lateral (select * from knihovna.mistnosti order by nazev, id offset n % 2 limit 1) r on true;
     delete from knihovna.knihy where cislo = 5;`);
   const puvodni = await nacti(stara);
-  const soubor = JSON.stringify(K.zaloha(puvodni, 2, new Date()));
+  const soubor = JSON.stringify(K.zaloha(puvodni, 2, new Date()), null, 1); // stejné odsazení jako zalohuj() v app.js
+  assert.match(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /new File\(\[JSON\.stringify\(z, null, 1\)\]/);
   assert.equal(JSON.parse(soubor).pocty.knihy, 1249);
   console.log('velikost zálohy 1 249 knih: ' + Math.round(Buffer.byteLength(soubor) / 1024) + ' kB');
 
@@ -92,13 +93,16 @@ test('obnova: 1 250 knih ze zálohy do prázdné databáze, všechna pole shodn�
   for (const t of ['mista', 'mistnosti', 'zanry', 'knihy']) {
     for (const pocet of [JSON.parse(soubor).pocty[t] + 1, undefined]) {
       const vadna = JSON.parse(soubor); vadna.pocty[t] = pocet;
-      await assert.rejects(prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => JSON.stringify(vadna))), new RegExp('Pocet nesedi \\(' + t + '\\)'));
+      await assert.rejects(prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => JSON.stringify(vadna, null, 1))), new RegExp('Pocet nesedi \\(' + t + '\\)'));
       await prazdna.exec('rollback');
       assert.deepEqual(await nacti(prazdna), predtim);
     }
   }
-  await prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor));
+  // soubor vložený ve Windows může mít konce řádků CRLF
+  await prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor).replace(/\r?\n/g, '\r\n'));
   assert.deepEqual(await nacti(prazdna), puvodni);
+  const znaky = (await prazdna.query(`select count(*)::int n from knihovna.knihy where nazev like '%ěščřžýáíé ĚŠČŘŽÝÁÍÉ ďťňúů'`)).rows[0].n;
+  assert.equal(znaky, 1249);
   const m = puvodni.mista[0].id;
   assert.equal((await prazdna.query(`insert into knihovna.knihy (nazev, misto_id) values ('Další', '${m}') returning cislo`)).rows[0].cislo, 1251);
   await assert.rejects(prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor)), /prazdn/i); // do plné databáze ne

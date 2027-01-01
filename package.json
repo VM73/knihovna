@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "npm run test:node && npm run test:chrome && npm run test:iphone",
-    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/sql.test.mjs",
+    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/knihovny.test.mjs tests/sql.test.mjs",
     "test:isbn": "node --test tests/isbn.test.mjs",
     "test:sql": "node --test tests/sql.test.mjs",
     "serve": "node tests/serve.mjs",

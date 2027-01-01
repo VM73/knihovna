@@ -16,6 +16,11 @@ const DemoData = (function () {
   });
   return { clenove: [{ user_id: kdo, jmeno: 'Ukázka', vytvoreno: cas }], mista: mista, mistnosti: mistnosti, zanry: zanry, knihy: knihy };
 })();
+// Vymyšlená odpověď Knihovny.cz: dvě vydání, ISBN končící nulou „nezná“
+function demoOdpoved(isbn) {
+  const r = function (id, rok, vydani, format) { return { id: 'demo.' + id, title: 'Město pod hladinou : druhý příběh', primaryAuthors: ['Jana Vzorová, 1970-'], cleanIsbn: isbn, publishers: ['Ukázkové nakladatelství,'], publicationDates: [rok], edition: vydani, formats: ['0/' + format + '/'], languages: ['Czech'] }; };
+  return { status: 'OK', records: /0$/.test(isbn) ? [] : [r(1, '2019', 'Vydání druhé', 'BOOKS'), r(2, '2021', '1. elektronické vydání', 'EBOOK')] };
+}
 const ApiDemo = (function () {
   let n = 2;
   const kopie = function (x) { return JSON.parse(JSON.stringify(x)); };

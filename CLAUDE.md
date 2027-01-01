@@ -10,7 +10,8 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Databáze hotová:** migrace 001 spuštěná 1. 1. 2027 (`20270101195835`, `knihovna_001_init`), znovu ji nespouštět. Schéma `knihovna` je v Exposed schemas. V `knihovna.clenove` je 1 člen, druhý chybí; přidává ho vlastník přes `sql/lokalni/001b_pristup.sql` (mimo git).
 - **Etapa 2, body 2 a 3 plánu nasazené 1. 1. 2027 (`ade59de`, verze 2):** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Push do `main` = nasazení, vždy až po potvrzení vlastníkem.
 - Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
-- Oprava obnovy zálohy je jen ve větvi `rozpracovano`. Push až po výslovném potvrzení vlastníkem, záloha na iPhonu zatím potvrzená není.
+- Záloha z iPhonu je vyzkoušená a zkontrolovaná (1. 1. 2027). Oprava obnovy je v `main` (`7741347`).
+- **Etapa 3, čárový kód (verze 3), hotová jen ve větvi `rozpracovano`, nenasazená.** Na skutečném iPhonu ještě nezkoušená. Push až po potvrzení vlastníkem.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
@@ -35,13 +36,16 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Dashboard, Data API:** nepoužívat přepínače „Exposed tables“, „Exposed functions“ ani „Automatically expose new tables“. Mění práva v databázi a ta se u Knihovny řídí jen migracemi.
 - **Ukládání:** změna místa posílá vždy i místnost; prázdné pole je `null`; `update` a mazání knihy mají podmínku na původní `upraveno` jako text (`Date` ztratí mikrosekundy). Id nové knihy vzniká v appce, aby ji opakované uložení po výpadku nezdvojilo.
 - **Záloha:** JSON ze čerstvě načtených dat; když počet nesedí s databází, soubor nevznikne. Obnova jen ručně vlastníkem podle `sql/obnova_zalohy.sql`.
-- **Skutečné knihy** až po vyzkoušení zálohy na iPhonu. Potom smazat zkušební knihy a připravit ke schválení vynulování číslování (první skutečná kniha K0001).
+- **Skutečné knihy:** před první z nich smazat zkušební knihu a vynulovat číslování přes `sql/vynulovani_cislovani.sql` (první bude K0001). Soubor se zastaví při víc než 1 knize. Spouští se až po kontrole v chatu, zatím nespuštěno.
+- **Dotazy na Knihovny.cz:** nejvýš 20 na zařízení, než odpoví provozovatel. Jdou po jednom s pauzou 0,7 s, po 403, 418 a 429 se appka na 30 minut odmlčí. Posledních 200 odpovědí je v zařízení, odhlášení je smaže, počítadlo ne.
+- **Skener v appce:** `.wasm` se stahuje až při spuštění skeneru, proto není v `SHELL` v `sw.js`. Fotoaparát zůstává zapnutý mezi knihami, vypne ho odchod, pozadí nebo minuta nečinnosti.
+- **Umístění při přidávání** se drží, dokud uživatel nezmění výběr v záhlaví. Úprava ani přesun jiné knihy ho nemění.
 
 ## Soubory
 
 - `scripts/cti_polici.py`: lokální zkouška čtení polic. `--odhad` nic neposílá. Klíč je v `.env` (`KNIHOVNA_ANTHROPIC_API_KEY`), výsledky jdou do `vysledky/`, obojí mimo git.
 - `PRAVIDLA_ETAPA4` ve stejném skriptu: dvě **neotestovaná** pravidla do promptu (useknuté knihy ze sousední police vynechat; gramodesky, CD a DVD jen jako upozornění).
-- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
+- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `knihovny.js` (hledání, paměť odpovědí, počítadlo), `skener.js` (fotoaparát a čtečka), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
 - `pokus.html`, `pokus.js`: pokusná stránka z etapy 1 (skener, Knihovny.cz).
 - `vendor/`: čtečka kódů a supabase-js 2.121.0, `fonts/`: EB Garamond a Alegreya Sans, vše s licencemi.
 - `?debug=1` ukáže log. Nepatří do něj e-maily, tokeny ani názvy knih.
@@ -51,7 +55,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
 
-1. Etapa 3: čárový kód a výběr vydání. Bez AI, pokud možno bez migrace. Plán čeká na schválení.
+1. Etapa 3: zkontrolovat a nasadit verzi 3, vynulovat číslování, na iPhonu přidat skenem 10 skutečných knih a zkontrolovat údaje. Obálky z Open Library přijdou s náhradními obálkami.
 2. Etapa 4: fotka police. Jen návrh, stavět až po schválení etapy 3. Otestovat obě nová pravidla promptu.
 3. Zbytek etapy 2: hledání, police, filtry, náhradní obálky, správa žánrů, počítač.
 4. Etapa 5: prodej.
@@ -59,4 +63,4 @@ Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Č
 
 Plány jsou v `_pro_chat/posledni.md`.
 
-Na vlastníkovi: přidat druhého člena, vyzkoušet zálohu na iPhonu, odeslat dotaz Knihovny.cz.
+Na vlastníkovi: potvrdit nasazení verze 3, přidat druhého člena, odeslat dotaz Knihovny.cz.

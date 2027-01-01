@@ -8,6 +8,8 @@ let stavAppky = 'nacitam'; // nacitam | prihlaseni | bezPristupu | vypadek | bez
 let vypadekText = '', nactenoV = 0;
 let upravaMist = false;
 let F = null; // rozepsaný formulář knihy
+let P = null; // kniha přidávaná podle ISBN: { isbn, kamera, schvaleno, vydani, celkem, vyber, zprava, znovu }
+let navazatSken = false;
 let zalohaSoubor = null;
 
 /* ---------- Pomocné ---------- */
@@ -96,11 +98,13 @@ function nahrad(t, radek) {
 function odeber(t, id) { S[t] = S[t].filter(function (x) { return x.id !== id; }); }
 // Po návratu do appky se načtou změny od ostatních. Rozepsaný formulář ani otevřený dialog to nepřeruší.
 document.addEventListener('visibilitychange', async function () {
+  if (document.visibilityState !== 'visible') Skener.vypni();
   if (document.visibilityState !== 'visible' || stavAppky !== 'bezi' || Date.now() - nactenoV < 30000) return;
-  try { await nactiData(); if (!F && !$('dialog') && !zalohaSoubor) render(); } catch (e) { log('obnovení dat: ' + e.message); }
+  try { await nactiData(); if (!F && !$('dialog') && !zalohaSoubor && !location.hash.startsWith('#/pridat')) render(); } catch (e) { log('obnovení dat: ' + e.message); }
 });
 
 function poOdhlaseni() {
+  Knihovny.zapomen();
   S = prazdnaData(); F = null; zalohaSoubor = null; upravaMist = false; stavAppky = 'prihlaseni';
   zavriDialogy();
   history.replaceState(null, '', '#/');
@@ -136,11 +140,14 @@ function podstranka(nadpis, zpet, obsah, vpravo) {
 function jednoducha(obsah) { app.innerHTML = '<header class="zahlavi"><div class="radek"><h1>Knihovna</h1></div></header><main>' + obsah + '</main>'; }
 
 const TRASY = [
-  [/^#\/$/, vKnihy], [/^#\/pridat$/, function () { vFormular(null); }], [/^#\/prodej$/, vProdej], [/^#\/mista$/, vMista], [/^#\/nastaveni$/, vNastaveni],
+  [/^#\/$/, vKnihy], [/^#\/pridat$/, vSken], [/^#\/pridat\/rucne$/, function () { vFormular(null); }],
+  [/^#\/pridat\/vydani$/, vVydani], [/^#\/pridat\/kniha$/, function () { if (P) vFormular(null, false, P); else jdi('#/pridat'); }], [/^#\/prodej$/, vProdej], [/^#\/mista$/, vMista], [/^#\/nastaveni$/, vNastaveni],
   [/^#\/kniha\/([^/]+)$/, vDetail], [/^#\/kniha\/([^/]+)\/uprava$/, function (id) { vFormular(id, false); }], [/^#\/kniha\/([^/]+)\/presun$/, function (id) { vFormular(id, true); }]
 ];
 function render() {
   F = null;
+  if (!/^#\/pridat\/(vydani|kniha)$/.test(location.hash)) P = null; // hledání, od kterého uživatel odešel, už nic neotevře
+  if (stavAppky === 'bezi' && location.hash.startsWith('#/pridat')) Skener.pauza(); else Skener.vypni();
   if (stavAppky === 'nacitam') return jednoducha('<p class="prazdno vedlejsi">Načítám…</p>');
   if (stavAppky === 'prihlaseni') return vPrihlaseni();
   if (stavAppky === 'bezPristupu') return vBezPristupu();
@@ -198,7 +205,7 @@ async function nactiAUkaz() {
 async function start() {
   stavAppky = 'nacitam'; render();
   try {
-    if (!DEMO && !await pripoj()) { stavAppky = 'prihlaseni'; return render(); }
+    if (!DEMO && !await pripoj()) { Knihovny.zapomen(); stavAppky = 'prihlaseni'; return render(); }
   } catch (e) { log(e.message, true); stavAppky = 'vypadek'; vypadekText = e.message; return render(); }
   await nactiAUkaz();
 }
@@ -254,39 +261,52 @@ function moznosti(radky, vybrane, prazdna) {
 function vychoziUmisteni() { // vybrané místo ze záhlaví, jinak naposledy použité v tomhle zařízení
   const v = vyber(), p = pamet('umisteni') || {};
   const pLze = podleId('mista', p.misto_id), rLze = podleId('mistnosti', p.mistnost_id);
+  const drzet = pLze && p.vyber && p.vyber.misto === v.misto && p.vyber.mistnost === v.mistnost; // od posledního přidání se výběr v záhlaví nezměnil
   const posledni = { misto_id: pLze ? p.misto_id : serad(S.mista)[0].id, mistnost_id: pLze && rLze && rLze.misto_id === p.misto_id ? p.mistnost_id : null };
   if (posledni.mistnost_id === (p.mistnost_id || null) && pLze) { posledni.regal = p.regal; posledni.police = p.police; }
-  if (!v.misto || v.misto === posledni.misto_id && (!v.mistnost || v.mistnost === posledni.mistnost_id)) return posledni;
+  if (drzet || !v.misto || v.misto === posledni.misto_id && (!v.mistnost || v.mistnost === posledni.mistnost_id)) return posledni;
   return { misto_id: v.misto, mistnost_id: v.mistnost };
 }
-// jenUmisteni = přesun: stejný formulář jen s umístěním
-function vFormular(id, jenUmisteni) {
-  if (!S.mista.length) return vKnihy();
-  const k = id ? podleId('knihy', id) : Object.assign({ kusu: 1 }, vychoziUmisteni());
-  if (!k) return vDetail(id);
-  const obsah = '<form id="frm" novalidate>' +
-    (jenUmisteni ? '<h2 class="nazev">' + h(k.nazev) + '</h2>' : '<div class="karta vnitrek">' + HLAVNI_POLE.map(function (p) { return pole(p, k[p[0]]); }).join('') + '</div>') +
-    '<div class="karta vnitrek"><h2>Umístění</h2><div class="pole"><label for="f_misto_id">Místo</label><select id="f_misto_id" name="misto_id">' + moznosti(serad(S.mista), k.misto_id) + '</select></div>' +
+function zapamatujUmisteni(u) { pamet('umisteni', { misto_id: u.misto_id, mistnost_id: u.mistnost_id, regal: u.regal, police: u.police, vyber: vyber() }); }
+function poleUmisteni(k) {
+  return '<div class="pole"><label for="f_misto_id">Místo</label><select id="f_misto_id" name="misto_id">' + moznosti(serad(S.mista), k.misto_id) + '</select></div>' +
     '<div class="pole"><label for="f_mistnost_id">Místnost</label><select id="f_mistnost_id" name="mistnost_id">' + moznosti(mistnostiMista(k.misto_id), k.mistnost_id, 'Bez místnosti') + '</select></div>' +
-    pole(['regal', 'Regál'], k.regal) + '<div class="stitky" id="n_regal" hidden></div>' + pole(['police', 'Police'], k.police) + '<div class="stitky" id="n_police" hidden></div></div>' +
+    pole(['regal', 'Regál'], k.regal) + '<div class="stitky" id="n_regal" hidden></div>' + pole(['police', 'Police'], k.police) + '<div class="stitky" id="n_police" hidden></div>';
+}
+function zmenaUmisteni(e) { // společné pro formulář i skener
+  const frm = $('#frm'), u = {};
+  if (e.type === 'change' && e.target.name === 'misto_id') frm.mistnost_id.innerHTML = moznosti(mistnostiMista(frm.misto_id.value), null, 'Bez místnosti');
+  if (e.type === 'change' || e.target.name === 'regal' || e.target.name === 'police') nabidky();
+  ['misto_id', 'mistnost_id', 'regal', 'police'].forEach(function (p) { u[p] = K.text(frm[p].value); });
+  if ($('#kde')) $('#kde').textContent = umisteni(u);
+  return u;
+}
+// jenUmisteni = přesun: stejný formulář jen s umístěním. p = kniha podle ISBN, s vybraným vydáním nebo bez něj.
+function vFormular(id, jenUmisteni, p) {
+  if (!S.mista.length) return vKnihy();
+  const z = p && p.vydani && p.vydani[p.vyber] || null;
+  const k = id ? podleId('knihy', id) : Object.assign({ kusu: 1 }, vychoziUmisteni(), z, p ? { isbn: p.isbn } : null);
+  if (!k) return vDetail(id);
+  const ovladani = '<div id="konflikt"></div><p class="err" id="chyba" role="alert"></p><div class="tlacitka">' +
+    (p ? '<button class="tl hlavni" value="dalsi">' + (p.kamera ? 'Uložit a skenovat další' : 'Uložit a přidat další') + '</button><button class="tl" value="ulozit">Uložit</button>'
+      : '<button class="tl hlavni" value="ulozit">' + (jenUmisteni ? 'Přesunout' : 'Uložit') + '</button>' + (id ? '' : '<button class="tl" value="dalsi">Uložit a přidat další</button>')) + '</div>';
+  const obsah = '<form id="frm" novalidate>' + (p ? zpravaVydani(p, z) : '') +
+    (jenUmisteni ? '<h2 class="nazev">' + h(k.nazev) + '</h2>' : '<div class="karta vnitrek">' + HLAVNI_POLE.map(function (p) { return pole(p, k[p[0]]); }).join('') + '</div>') +
+    (p ? ovladani + umisteniSbalene(k) : '<div class="karta vnitrek"><h2>Umístění</h2>' + poleUmisteni(k) + '</div>') +
     (jenUmisteni ? '' : '<details class="karta vnitrek"' + (id ? ' open' : '') + '><summary>Další údaje</summary><div class="pole"><label for="f_zanr_id">Žánr</label><select id="f_zanr_id" name="zanr_id">' + moznosti(serad(S.zanry), k.zanr_id, 'Bez žánru') + '</select></div>' +
       DALSI_POLE.map(function (p) { return pole(p, k[p[0]]); }).join('') + '</details>') +
-    '<div id="konflikt"></div><p class="err" id="chyba" role="alert"></p><div class="tlacitka"><button class="tl hlavni" value="ulozit">' + (jenUmisteni ? 'Přesunout' : 'Uložit') + '</button>' +
-    (id ? '' : '<button class="tl" value="dalsi">Uložit a přidat další</button>') + '</div></form>';
+    (p ? '' : ovladani) + '</form>';
   if (id) podstranka(jenUmisteni ? 'Přesunout knihu' : 'Upravit knihu', '#/kniha/' + h(id), obsah); else hlavni('Přidat', obsah);
 
   const frm = $('#frm');
   // zaklad = hodnoty při otevření, upraveno = verze řádku, kterou smí uložení přepsat.
   // id nové knihy vzniká tady: když se ztratí odpověď serveru, opakované uložení knihu nezaloží podruhé.
-  F = { id: id || crypto.randomUUID(), nova: !id, zaklad: id ? Object.assign({}, k) : null, upraveno: id ? k.upraveno : null, otisk: '' };
+  F = { id: id || crypto.randomUUID(), nova: !id, zaklad: id ? Object.assign({}, k) : null, upraveno: id ? k.upraveno : null, otisk: '', p: p || null, z: z };
   F.otisk = otisk(frm);
   nabidky();
-  frm.addEventListener('change', function (e) {
-    if (e.target.name === 'misto_id') frm.mistnost_id.innerHTML = moznosti(mistnostiMista(frm.misto_id.value), null, 'Bez místnosti');
-    nabidky();
-  });
+  frm.addEventListener('change', zmenaUmisteni);
   frm.addEventListener('input', function (e) {
-    if (e.target.name === 'regal' || e.target.name === 'police') nabidky();
+    zmenaUmisteni(e);
     const err = $('#e_' + e.target.name); if (err) { err.textContent = ''; e.target.removeAttribute('aria-invalid'); }
   });
   frm.addEventListener('submit', function (e) { e.preventDefault(); uloz(e.submitter && e.submitter.value === 'dalsi'); });
@@ -310,7 +330,7 @@ function nabidky() {
 function nabidka(el) {
   const vstup = $('#frm')[el.dataset.pole];
   vstup.value = el.getAttribute('aria-pressed') === 'true' ? '' : el.dataset.hodnota; // druhé klepnutí výběr zruší
-  nabidky();
+  vstup.dispatchEvent(new Event('change', { bubbles: true }));
 }
 function precti(frm) { // { data, chyby }
   const data = {}, chyby = {};
@@ -337,10 +357,14 @@ async function uloz(dalsi) {
   const tady = function () { return F === f; }; // uživatel mezitím neodešel ani se neodhlásil
   try {
     if (f.nova) {
-      const stejne = K.stejne(S.knihy, Object.assign({ id: f.id }, r.data));
-      if (stejne.length && !await potvrd('Tuhle knihu už máte', stejne.map(function (k) { return k.nazev + ': ' + umisteni(k); }).join('; '), 'Přesto přidat', 'Zpět')) return;
+      // Vybrané vydání platí, i když uživatel ISBN smaže. Jiné ISBN znamená jinou knihu.
+      const zKnihoven = f.z && (!r.data.isbn || r.data.isbn === f.p.isbn);
+      const data = Object.assign({ id: f.id }, r.data, { zdroj: zKnihoven ? 'knihovny_cz' : 'rucne', knihovny_cz_id: zKnihoven ? f.z.id : null });
+      const stejne = K.stejne(S.knihy, data).filter(function (k) { return !f.p || !f.p.schvaleno.includes(k.id); });
+      if (stejne.length && !await potvrdStejnou(stejne, 'Zpět')) return;
       if (!tady()) return;
-      nahrad('knihy', await vlozKnihu(Object.assign({ id: f.id }, r.data)));
+      nahrad('knihy', await vlozKnihu(data));
+      zapamatujUmisteni(r.data);
     } else {
       const z = K.zmeny(f.zaklad, r.data);
       if (Object.keys(z).length) {
@@ -349,14 +373,16 @@ async function uloz(dalsi) {
         nahrad('knihy', radek);
       }
     }
-    pamet('umisteni', { misto_id: r.data.misto_id, mistnost_id: r.data.mistnost_id, regal: r.data.regal, police: r.data.police });
     if (!tady()) return;
     oznam(f.nova ? 'Uloženo jako ' + K.cislo(podleId('knihy', f.id).cislo) : 'Uloženo');
-    if (dalsi) { render(); scrollTo(0, 0); $('#f_nazev').focus(); } else jdi('#/kniha/' + f.id);
+    if (dalsi && f.p) { navazatSken = f.p.kamera; jdi('#/pridat'); } else if (dalsi) { render(); scrollTo(0, 0); $('#f_nazev').focus(); } else jdi('#/kniha/' + f.id);
   } catch (e) {
     const t = popisChyby(e);
     if (tady()) $('#chyba').textContent = t + ' Údaje ve formuláři zůstaly.';
   } finally { tlacitka.forEach(function (t) { t.disabled = false; }); }
+}
+function potvrdStejnou(stejne, zpet) {
+  return potvrd('Tuhle knihu už máte', stejne.map(function (k) { return k.nazev + ': ' + umisteni(k); }).join('; '), 'Přesto přidat', zpet);
 }
 async function vlozKnihu(data) {
   try { return (await Api.vloz('knihy', [data]))[0]; } catch (e) {
@@ -387,6 +413,103 @@ async function konflikt(f) {
   $('#konflikt').scrollIntoView({ block: 'center' });
 }
 function presto() { F.upraveno = F.novaVerze; $('#konflikt').innerHTML = ''; return uloz(); }
+
+/* ---------- Přidání podle ISBN ---------- */
+function umisteniSbalene(k) { return '<details class="karta vnitrek"><summary><span>Umístění: <span id="kde">' + h(umisteni(k)) + '</span></span></summary>' + poleUmisteni(k) + '</details>'; }
+function vSken() {
+  if (!S.mista.length) return vKnihy();
+  hlavni('Přidat', '<form id="frm" novalidate>' + umisteniSbalene(vychoziUmisteni()) +
+    '<div class="karta vnitrek"><h2>Čárový kód</h2><video id="video" playsinline muted hidden></video><p id="sken-stav" role="status">Kód je na zadní straně knihy.</p>' +
+    '<button type="button" class="tl hlavni" id="skenovat" data-akce="skenuj">Spustit skener</button></div>' +
+    '<div class="karta vnitrek">' + pole(['isbn', 'ISBN', 'inputmode="text" autocomplete="off"']) + '<button class="tl">Hledat</button></div>' +
+    '<a class="tl" href="#/pridat/rucne">Vyplnit ručně bez ISBN</a>' +
+    '<p class="vedlejsi mensi" id="dotazy">Údaje o knihách jsou z Knihovny.cz. Zbývá ' + Knihovny.zbyva() + ' z ' + Knihovny.MAX_DOTAZU + ' zkušebních dotazů.</p></form>');
+  const frm = $('#frm');
+  nabidky();
+  ['change', 'input'].forEach(function (u) { frm.addEventListener(u, function (e) {
+    if (e.target.name === 'isbn') $('#e_isbn').textContent = ''; else zapamatujUmisteni(zmenaUmisteni(e));
+  }); });
+  frm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const r = Isbn.naIsbn13(frm.isbn.value);
+    if (r.chyba) { $('#e_isbn').textContent = r.chyba; frm.isbn.focus(); return; }
+    Skener.vypni();
+    pridejIsbn(r.isbn, false);
+  });
+  if (navazatSken) { navazatSken = false; spustSkener(true); }
+}
+function stavSkeneru(text, chyba) { const el = $('#sken-stav'); if (el) { el.textContent = text; el.className = chyba ? 'err' : ''; } }
+function skenuj(el) { if (el.dataset.bezi) Skener.vypni(); else return spustSkener(false); }
+async function spustSkener(navazat) {
+  const video = $('#video'), tl = $('#skenovat');
+  tl.dataset.bezi = '1'; tl.textContent = 'Zastavit';
+  stavSkeneru('Spouštím fotoaparát…');
+  const naKonec = function () {
+    if (!tl.isConnected) return;
+    delete tl.dataset.bezi; tl.textContent = 'Spustit skener'; video.hidden = true;
+    stavSkeneru('Skener je vypnutý.');
+  };
+  try {
+    if (await Skener.spust(video, function (kod) {
+      const r = Isbn.naIsbn13(kod);
+      if (r.chyba) { stavSkeneru(r.chyba, true); return false; }
+      pridejIsbn(r.isbn, true);
+      return true;
+    }, naKonec, navazat)) stavSkeneru(navazat ? 'Namiř na čárový kód další knihy.' : 'Namiř na čárový kód na zadní straně knihy.');
+  } catch (e) { if (tl.isConnected) stavSkeneru(e.message, true); }
+}
+async function pridejIsbn(isbn, kamera) {
+  if (P) return; // jedna kniha po druhé
+  const p = P = { isbn: isbn, kamera: kamera, schvaleno: [], vydani: null, celkem: 0, vyber: null, zprava: '', znovu: false };
+  const stejne = K.stejne(S.knihy, { isbn: isbn });
+  if (stejne.length) { // ještě před dotazem na Knihovny.cz
+    const ano = await potvrdStejnou(stejne, 'Přeskočit');
+    if (P !== p) return;
+    if (!ano) { P = null; $('#frm').isbn.value = ''; if (kamera) spustSkener(true); return; }
+    p.schvaleno = stejne.map(function (k) { return k.id; });
+  }
+  $('#frm').querySelectorAll('button').forEach(function (t) { t.disabled = true; });
+  $('#frm').isbn.value = isbn;
+  stavSkeneru('ISBN ' + isbn + '. Hledám na Knihovny.cz…');
+  await dohledej(p);
+}
+async function dohledej(p) {
+  p.vydani = null; p.vyber = null; p.zprava = ''; p.znovu = false;
+  try {
+    const r = await Knihovny.najdi(p.isbn);
+    p.vydani = r.vydani; p.celkem = r.celkem;
+    if (!r.vydani.length) p.zprava = 'Knihovny.cz tuhle knihu neznají. Doplň údaje ručně.';
+    if (r.vydani.length === 1) p.vyber = 0;
+  } catch (e) { log('hledání: ' + e.message); p.zprava = e.message; p.znovu = e.druh === 'vypadek'; }
+  if (P === p) jdi(p.vydani && p.vydani.length > 1 ? '#/pridat/vydani' : '#/pridat/kniha');
+}
+async function hledejZnovu(el) {
+  const p = P;
+  if (spinavy() && !await potvrd('Hledat znovu?', 'Rozepsané údaje se zahodí.', 'Hledat', 'Zpět')) return;
+  if (P !== p) return;
+  el.disabled = true; el.textContent = 'Hledám…';
+  await dohledej(p);
+}
+function popisVydani(v) { return [v.nakladatel, v.rok, v.vydani, v.jazyk].filter(Boolean).join(', '); }
+function vVydani() {
+  if (!P || !P.vydani) return jdi('#/pridat');
+  podstranka('Které vydání to je?', '#/pridat', '<p class="vedlejsi">ISBN ' + h(P.isbn) + (P.celkem > P.vydani.length ? '. Ukazuji ' + P.vydani.length + ' z ' + P.celkem + ' nalezených.' : '') + '</p><div class="karta" id="vydani">' + P.vydani.map(function (v, i) {
+    return '<button class="kniha" data-akce="vyberVydani" data-i="' + i + '"><span class="nazev">' + h(v.nazev) + '</span>' + (v.podtitul ? '<span>' + h(v.podtitul) + '</span>' : '') + (v.autor ? '<span class="vedlejsi">' + h(v.autor) + '</span>' : '') +
+      '<span class="vedlejsi mensi">' + h(popisVydani(v)) + '</span>' + (v.druh === 'kniha' ? '' : '<span class="druh">' + h(v.druh) + '</span>') + '</button>';
+  }).join('') + '</div><button class="tl" data-akce="vyberVydani" data-i="-1">Žádné z nich, vyplnit ručně</button>');
+}
+function vyberVydani(el) {
+  P.vyber = Number(el.dataset.i);
+  P.zprava = P.vyber < 0 ? 'Doplň údaje ručně.' : '';
+  jdi('#/pridat/kniha');
+}
+function zpravaVydani(p, z) {
+  const radky = z ? ['Údaje z Knihovny.cz, před uložením je zkontroluj.', popisVydani(z)] : [p.zprava];
+  if (z && z.druh !== 'kniha') radky.push('Pozor, záznam je ' + z.druh + '. Nakladatel, rok a vydání se můžou lišit.');
+  if (z && z.isbn && z.isbn !== p.isbn) radky.push('Pozor, záznam má jiné ISBN (' + z.isbn + '). Uloží se to z tvojí knihy.');
+  return '<div class="karta vnitrek" id="zprava">' + radky.filter(Boolean).map(function (r) { return '<p' + (/^Pozor/.test(r) ? ' class="err"' : '') + '>' + h(r) + '</p>'; }).join('') +
+    (p.znovu ? '<button type="button" class="tl" data-akce="hledejZnovu">Hledat znovu</button>' : '') + '</div>';
+}
 
 /* ---------- Místa a místnosti ---------- */
 function vMista() {
@@ -492,6 +615,7 @@ async function ulozZalohu() {
 /* ---------- Ovládání ---------- */
 const AKCE = {
   odhlasit: function (el) { el.disabled = true; odhlasit(); }, znovu: function () { location.reload(); },
+  skenuj: skenuj, vyberVydani: vyberVydani, hledejZnovu: hledejZnovu,
   smazKnihu: smazKnihu, nabidka: nabidka, presto: presto, aktualni: function () { jdi('#/kniha/' + F.id); },
   pridejMisto: pridejMisto, pridejMistnost: pridejMistnost, prejmenuj: prejmenuj, smazMisto: smazMisto,
   upravMista: function () { upravaMist = !upravaMist; render(); }, zalohuj: zalohuj
