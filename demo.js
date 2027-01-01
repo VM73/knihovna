@@ -14,7 +14,7 @@ const DemoData = (function () {
       jazyk: 'čeština', vazba: null, zanr_id: x[5], sada: null, kusu: 1, misto_id: x[2] === 'r3' ? 'm2' : 'm1', mistnost_id: x[2], regal: x[3], police: x[4],
       stav: null, poznamka: null, prodejni_stav: 'nechat', cena_kc: null, zdroj: 'rucne', knihovny_cz_id: null, pridal: kdo, vytvoreno: cas, upravil: kdo, upraveno: cas };
   });
-  return { clenove: [{ user_id: kdo, jmeno: 'Ukázka', vytvoreno: cas }], mista: mista, mistnosti: mistnosti, zanry: zanry, knihy: knihy };
+  return { clenove: [{ user_id: kdo, jmeno: 'Ukázka', vytvoreno: cas }], mista: mista, mistnosti: mistnosti, zanry: zanry, knihy: knihy, skeny: [] };
 })();
 // Vymyšlená odpověď Knihovny.cz: dvě vydání, ISBN končící nulou „nezná“
 function demoOdpoved(isbn) {
@@ -39,13 +39,34 @@ const ApiDemo = (function () {
     },
     zmen: async function (t, id, data, upraveno) {
       const x = D[t].find(function (y) { return y.id === id && (!upraveno || y.upraveno === upraveno); });
-      return x ? kopie(Object.assign(x, data, t === 'knihy' ? { upraveno: novyCas() } : {})) : null;
+      return x ? kopie(Object.assign(x, data, t === 'knihy' || t === 'skeny' ? { upraveno: novyCas() } : {})) : null;
     },
     smaz: async function (t, id) {
       const i = D[t].findIndex(function (y) { return y.id === id; });
       if (i >= 0) D[t].splice(i, 1);
       if (t === 'mista') D.mistnosti = D.mistnosti.filter(function (m) { return m.misto_id !== id; });
       return i >= 0;
+    },
+    skeny: async function () { return kopie(D.skeny); },
+    cti: async function (foto, udaje) { // vymyšlený seznam, fotka nikam neodejde
+      await new Promise(function (r) { setTimeout(r, 1200); });
+      const o = await Fotka.otisk(foto), uz = D.skeny.find(function (x) { return x.otisk === o; });
+      if (uz) return { stav: 'hotovo', sken: kopie(uz) };
+      const knihy = [['Poslední maják', 'Ukázka', 'precteno'], ['Ticho nad řek', null, 'castecne'], ['Modrá hodina', 'Jana Vzorová', 'precteno'], ['Cesta za solí', 'Petr Ukázka', 'precteno'], ['Dům bez oken', 'Eva Smyšlená', 'precteno'], ['Lampář z přístavu', 'Karel Příklad', 'precteno']]
+        .map(function (k, i) { return { id: crypto.randomUUID(), poradi: i + 1, nazev: k[0], autor: k[1], nakladatel: null, jistota: k[2] }; });
+      const s = { id: crypto.randomUUID(), otisk: o, otisk_puvodni: udaje.otisk_puvodni, stav: 'kontrola', rezervovano: novyCas(), misto_id: udaje.misto_id, mistnost_id: udaje.mistnost_id || null, regal: udaje.regal || null, police: udaje.police || null,
+        knihy: knihy, necitelnych: 1, upozorneni: ['zakryte'], pridal: 'u1', vytvoreno: novyCas(), upravil: 'u1', upraveno: novyCas() };
+      D.skeny.push(s);
+      return { stav: 'hotovo', sken: kopie(s), nove: true };
+    },
+    ulozSken: async function (id) {
+      const s = D.skeny.find(function (x) { return x.id === id; });
+      await this.vloz('knihy', s.knihy.filter(function (k) { return k.akce === 'nova'; }).map(function (k) {
+        return Object.assign({}, D.knihy[0], { id: k.id, nazev: k.nazev, autor: k.autor, nakladatel: null, rok: null, jazyk: null, zanr_id: null, kusu: 1, misto_id: s.misto_id, mistnost_id: s.mistnost_id, regal: s.regal, police: s.police, zdroj: 'fotka_police', vytvoreno: novyCas() });
+      }));
+      s.knihy.filter(function (k) { return k.akce === 'kus'; }).forEach(function (k) { D.knihy.find(function (x) { return x.id === k.kus_id; }).kusu++; });
+      s.stav = 'ulozeno';
+      return { stav: 'ulozeno' };
     }
   };
 })();

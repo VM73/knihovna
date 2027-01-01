@@ -12,7 +12,13 @@
   }
   // Vrací { isbn: '978…' } nebo { chyba: 'hláška pro uživatele' }
   function naIsbn13(vstup) {
-    var s = String(vstup == null ? '' : vstup).replace(/[\s-]/g, '').toUpperCase();
+    // Pryč mezery, všechny druhy pomlček, dvojtečky, tečky a neviditelné znaky z kopírování
+    var s = String(vstup == null ? '' : vstup).replace(/[\s\p{Pd}\p{Cf}\u2212\u2043:.]/gu, '').toUpperCase();
+    if (/^ISBN/.test(s)) {
+      s = s.slice(4);
+      // „ISBN-10“ a „ISBN-13“: pozná se podle délky, aby se neuřízl začátek skutečného čísla
+      if (/^1[03]/.test(s) && (s.length === 12 || s.length === 15)) s = s.slice(2);
+    }
     if (/^\d{13}$/.test(s)) {
       if (!/^97[89]/.test(s)) return { chyba: 'Tohle není kód knihy. Kód knihy začíná 978 nebo 979.' };
       if (kontrolni13(s) !== s[12]) return { chyba: 'ISBN nesedí, zkontroluj opsané číslice.' };

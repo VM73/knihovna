@@ -12,7 +12,7 @@
   --zahlavi: #3B2417; --zahlavi-text: #F3DFB4; --prepinac: #24150D; --mosaz: #E3C58A; --na-mosazi: #2B1D14;
   --kuze: #6E1F24; --na-kuzi: #FFF6E3; --odkaz: #6E1F24;
   --pozadi: #F6EFE0; --karta: #FFFBF2; --vybrano: #F3E6C9;
-  --text: #2B1D14; --vedlejsi: #5A4433; --linka: #D9C6A3; --ram: #8C6F4A; --chyba: #8A3A0A;
+  --text: #2B1D14; --vedlejsi: #5A4433; --nejiste: #FBE3C4; --linka: #D9C6A3; --ram: #8C6F4A; --chyba: #8A3A0A;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -20,7 +20,7 @@
     --zahlavi: #2B1A10; --prepinac: #170D07;
     --kuze: #8E2B31; --odkaz: #F0B9A6;
     --pozadi: #1E130C; --karta: #2C1D13; --vybrano: #46301F;
-    --text: #F3E6CC; --vedlejsi: #CDB592; --linka: #4D3826; --ram: #9C7A4A; --chyba: #FFB27A;
+    --text: #F3E6CC; --vedlejsi: #CDB592; --nejiste: #4A2E12; --linka: #4D3826; --ram: #9C7A4A; --chyba: #FFB27A;
   }
 }
 * { box-sizing: border-box; }
@@ -75,6 +75,25 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-
 video { display: block; width: 100%; max-height: 45vh; object-fit: cover; border-radius: 8px; background: #24150D; }
 button.kniha { width: 100%; display: grid; gap: 2px; border-width: 0 0 1px; background: none; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .druh { color: var(--chyba); font-weight: 700; }
+
+/* Fotka police */
+.foto { position: relative; }
+.foto input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.foto:has(input:focus-visible) { outline: 2px solid #B8893B; outline-offset: 2px; }
+.nahled { height: 34vh; overflow: auto; border-radius: 8px; background: #24150D; }
+.nahled img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.nahled.velky { height: 60vh; }
+.nahled.velky img { width: 300%; height: auto; max-width: none; cursor: zoom-out; }
+.nadpis-karty { padding: 12px 14px 4px; }
+#radky { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.radek-police { border-bottom: 1px solid var(--linka); }
+.radek-police:last-child { border-bottom: 0; }
+.radek-police .kniha { min-height: 50px; border: 0; color: inherit; }
+.radek-police > p { padding: 0 14px 6px; }
+.radek-police .stitky { padding: 2px 14px 12px; }
+.nejiste { background: var(--nejiste); }
+.radek-police.nejiste { box-shadow: inset 4px 0 0 var(--chyba); }
+.lista { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 0 -4px; padding: 10px 4px calc(10px + env(safe-area-inset-bottom)); background: var(--pozadi); border-top: 1px solid var(--linka); }
 
 /* Místa */
 .volba { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 6px 14px; border-bottom: 1px solid var(--linka); }

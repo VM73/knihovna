@@ -1,6 +1,6 @@
 // Náhrada Supabase pro Playwright: přihlášení heslem a schéma knihovna v paměti, se stejnými omezeními jako sql/001_init.sql.
 // Testy nesahají na skutečnou databázi: cokoli mimo localhost a tuhle náhradu se zastaví.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export const UID = '0e1d2c3b-4a59-4687-9786-a5b4c3d2e1f0';
 export const UID2 = '1e1d2c3b-4a59-4687-9786-a5b4c3d2e1f1';
@@ -32,17 +32,26 @@ export function kniha(misto_id, nazev, x = {}) {
     knihovny_cz_id: null, pridal: UID, vytvoreno: t, upravil: UID, upraveno: t, ...x };
 }
 
+export const radek = (nazev, autor = null, jistota = 'precteno') => ({ nazev, autor, nakladatel: null, jistota });
+export function sken(misto_id, knihy, x = {}) {
+  const t = cas();
+  return { id: randomUUID(), otisk: randomUUID(), otisk_puvodni: null, stav: 'kontrola', rezervace: null, rezervovano: t, misto_id, mistnost_id: null, regal: null, police: null,
+    knihy: knihy && knihy.map((k, i) => ({ id: randomUUID(), poradi: i + 1, ...k })), necitelnych: 0, upozorneni: [], pridal: UID, vytvoreno: t, upravil: UID, upraveno: t, ...x };
+}
+
 // server: výsledek jiného mocku = druhé zařízení proti témuž serveru
-export async function mockSupabase(page, { pristup = true, server } = {}) {
+export async function mockSupabase(page, { pristup = true, skeny = true, server } = {}) {
   const store = server?.store || {
     clenove: [{ user_id: UID, jmeno: 'Tester', vytvoreno: cas() }, { user_id: UID2, jmeno: 'Druhý člen', vytvoreno: cas() }],
-    mista: [], mistnosti: [], knihy: [],
+    mista: [], mistnosti: [], knihy: [], ...(skeny ? { skeny: [] } : {}), // bez skeny = před migrací 002
     zanry: ['Román', 'Detektivka', 'Ostatní'].map((nazev, i) => ({ id: randomUUID(), nazev, poradi: i + 1 }))
   };
   // auth.selhani: logout / user / token -> HTTP status, 'sit' nebo Promise (odpověď až po splnění); neplatna: error_code pro JWT
   const auth = server?.auth || { sezeni: new Set(), selhani: {}, neplatna: null, odhlaseni: [] };
   // rest.selhani: 'POST knihy' -> status, 'sit' nebo 'ztracena' (zapíše se, ale odpověď nedorazí); pocet: falešný počet řádků; pred: funkce před zápisem
   const rest = server?.rest || { selhani: {}, pocet: null, pred: null, zapisy: [] };
+  // Edge Function je napodobená, AI se nevolá. seznam: co „přečte“; odpoved: vlastní odpověď { status, telo } nebo 'sit'
+  const fce = server?.fce || { volani: [], seznam: [], necitelnych: 0, upozorneni: [], odpoved: null };
   const hlavicky = [], cizi = [];
   const ctx = page.context();
   await ctx.route((u) => u.hostname !== 'localhost' && u.origin !== HOST && u.protocol.startsWith('http'), (r) => { cizi.push(r.request().url()); return r.abort(); });
@@ -50,6 +59,20 @@ export async function mockSupabase(page, { pristup = true, server } = {}) {
     const req = route.request(), url = new URL(req.url()), m = req.method(), h = req.headers();
     const json = (status, body, dalsi) => route.fulfill({ status, headers: { ...CORS, 'content-type': 'application/json', ...dalsi }, body: body === undefined ? '' : JSON.stringify(body) });
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+
+    if (url.pathname.startsWith('/functions/v1/')) {
+      const telo = req.postDataBuffer() || Buffer.alloc(0), t = telo.toString('latin1'), od = t.indexOf('\xff\xd8\xff'); // WebKit tělo s fotkou Playwrightu nevydá
+      const foto = od < 0 ? null : telo.subarray(od, t.indexOf('\r\n--', od)), u = Buffer.from(t.match(/name="udaje"\r\n\r\n([^\r]*)/)?.[1] || '{}', 'latin1').toString();
+      const v = { udaje: JSON.parse(u), foto, prihlasen: (h.authorization || '').startsWith('Bearer eyJ') };
+      fce.volani.push(v);
+      // Bez těla fotky vezme otisk, pod kterým si ji appka uložila do telefonu
+      const otisk = foto ? createHash('sha256').update(foto).digest('hex') : await page.evaluate(() => new Promise((h) => { const r = indexedDB.open('knihovna-fotky'); r.onsuccess = () => {
+        const q = r.result.transaction('fotky').objectStore('fotky').getAll(); q.onsuccess = () => { r.result.close(); h(q.result.sort((a, b) => b.cas - a.cas)[0].otisk); }; }; }));
+      const s = () => { const x = sken(v.udaje.misto_id || store.mista[0].id, fce.seznam, { otisk, otisk_puvodni: v.udaje.otisk_puvodni || null,
+        mistnost_id: v.udaje.mistnost_id || null, regal: v.udaje.regal || null, police: v.udaje.police || null, necitelnych: fce.necitelnych, upozorneni: fce.upozorneni }); store.skeny.push(x); return x; };
+      const o = fce.odpoved ? await fce.odpoved(v, s) : { telo: { stav: 'hotovo', sken: s(), nove: true } };
+      return o === 'sit' ? route.abort('connectionreset') : json(o.status || 200, o.telo);
+    }
 
     const sluzba = url.pathname.replace('/auth/v1/', ''), porucha = auth.selhani[sluzba];
     if (porucha === 'sit') return route.abort('connectionfailed');
@@ -88,6 +111,16 @@ export async function mockSupabase(page, { pristup = true, server } = {}) {
     const hotovo = (status, body, dalsi) => p === 'ztracena' ? route.abort('connectionreset') : json(status, body, dalsi);
     const chyba = (status, code, message) => json(status, { code, message, details: null, hint: null });
     if (t === 'rpc/smi') return json(200, pristup);
+    if (t === 'rpc/uloz_sken') {
+      const b = req.postDataJSON(), s = store.skeny.find((x) => x.id === b.p_id);
+      if (s.stav === 'ulozeno') return json(200, { stav: 'uz_ulozeno' });
+      if (s.stav !== 'kontrola' || s.upraveno !== b.p_upraveno) return json(200, { stav: 'konflikt' });
+      if (s.knihy.some((k) => !['nova', 'kus', 'preskocit'].includes(k.akce))) return chyba(400, '22023', 'Seznam není zkontrolovaný');
+      for (const k of s.knihy.filter((x) => x.akce === 'nova')) store.knihy.push(kniha(s.misto_id, k.nazev, { id: k.id, autor: k.autor, mistnost_id: s.mistnost_id, regal: s.regal, police: s.police, zdroj: 'fotka_police', cislo: 1 + Math.max(0, ...store.knihy.map((x) => x.cislo)) }));
+      for (const k of s.knihy.filter((x) => x.akce === 'kus')) store.knihy.find((x) => x.id === k.kus_id).kusu++;
+      s.stav = 'ulozeno'; s.upraveno = cas();
+      return hotovo(200, { stav: 'ulozeno' });
+    }
     if (!store[t]) return json(404, { code: 'PGRST205', message: 'neznámá tabulka ' + t });
     if (t === 'clenove' && m !== 'GET') return chyba(403, '42501', 'permission denied for table clenove');
 
@@ -103,6 +136,7 @@ export async function mockSupabase(page, { pristup = true, server } = {}) {
     }
     if (rest.pred) { const f = rest.pred; rest.pred = null; f(store); } // někdo jiný byl rychlejší
     const vada = (r) => {
+      if (t === 'skeny') return r.misto_id && !store.mista.some((x) => x.id === r.misto_id) ? [409, '23503', 'violates foreign key constraint'] : null;
       if ('nazev' in r && !norm(r.nazev ?? '')) return [400, '23514', 'violates check constraint'];
       if (t !== 'knihy' && store[t].some((x) => x.id !== r.id && norm(x.nazev) === norm(r.nazev) && (x.misto_id || null) === (r.misto_id || null))) return [409, '23505', 'duplicate key value violates unique constraint'];
       if (t === 'mistnosti' && !store.mista.some((x) => x.id === r.misto_id)) return [409, '23503', 'violates foreign key constraint'];
@@ -129,7 +163,7 @@ export async function mockSupabase(page, { pristup = true, server } = {}) {
     if (m === 'PATCH') {
       const b = req.postDataJSON();
       for (const r of cil) { const v = vada({ ...r, ...b }); if (v) return chyba(...v); }
-      cil.forEach((r) => Object.assign(r, b, t === 'knihy' ? { upravil: UID, upraveno: cas() } : {}));
+      cil.forEach((r) => Object.assign(r, b, t === 'knihy' || t === 'skeny' ? { upravil: UID, upraveno: cas() } : {}));
       rest.zapisy.push({ m, t, data: b });
       return hotovo(200, cil);
     }
@@ -142,7 +176,7 @@ export async function mockSupabase(page, { pristup = true, server } = {}) {
     }
     return json(405, { message: 'metoda ' + m });
   });
-  return { store, hlavicky, auth, rest, cizi };
+  return { store, hlavicky, auth, rest, fce, cizi };
 }
 export async function prihlas(page, heslo = HESLO) {
   await page.locator('#f_email').fill(EMAIL);

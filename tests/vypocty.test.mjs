@@ -107,3 +107,25 @@ test('obnova: 1 250 knih ze zálohy do prázdné databáze, všechna pole shodn�
   assert.equal((await prazdna.query(`insert into knihovna.knihy (nazev, misto_id) values ('Další', '${m}') returning cislo`)).rows[0].cislo, 1251);
   await assert.rejects(prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor)), /prazdn/i); // do plné databáze ne
 });
+
+test('záloha řadí knihy podle čísla a data v appce nechá, jak jsou', () => {
+  const k = (cislo) => ({ id: 'k' + cislo, cislo, misto_id: 'm' }), knihy = [k(10), k(2), k(1)];
+  const z = K.zaloha({ mista: [{ id: 'm' }], mistnosti: [], zanry: [], knihy }, 1, new Date());
+  assert.deepEqual(z.knihy.map((x) => x.cislo), [1, 2, 10]); assert.equal(knihy[0].cislo, 10);
+});
+
+test('stejná kniha podle hřbetu: název bez ohledu na zápis, autor může chybět nebo být jen příjmení', () => {
+  const S = [{ id: 'a', nazev: 'Vlak do Nikam', autor: 'Jana Vzorová' }, { id: 'b', nazev: 'Maják', autor: null }];
+  const n = (nazev, autor = null) => K.stejneNaPolici(S, { id: 'x', nazev, autor }).map((k) => k.id).join();
+  assert.equal(n('VLAK DO NIKAM'), 'a'); assert.equal(n('Vlak do Nikam!', 'VZOROVÁ'), 'a'); assert.equal(n('Maják', 'Petr Ukázka'), 'b');
+  assert.equal(n('Vlak do Nikam', 'Petr Ukázka'), ''); assert.equal(n('Vlak'), '');
+  assert.equal(K.stejneNaPolici(S, S[0]).length, 0);
+});
+test('velikost fotky pro AI: strany i tokeny v mezích, nezvětšuje', () => {
+  for (const [w, h] of [[4032, 3024], [3024, 4032], [8000, 1000], [2000, 2000], [5712, 4284]]) {
+    const r = K.rozmerFotky(w, h);
+    assert.ok(Math.max(r.w, r.h) <= 2576 && Math.ceil(r.w / 28) * Math.ceil(r.h / 28) <= 4784, w + 'x' + h);
+    assert.ok(Math.abs(r.w / r.h - w / h) / (w / h) < 0.01);
+  }
+  assert.deepEqual(K.rozmerFotky(800, 600), { w: 800, h: 600 });
+});

@@ -31,6 +31,18 @@ test('údaje: podtitul, autor bez roků života, nakladatel bez čárky, rok, ja
   assert.equal(v({ publicationDates: ['c2003'] }).rok, 2003);
   assert.equal(v({ title: 'Rok 1984' }).podtitul, null);
 });
+test('podtitul bez hranatých závorek a se čárkou místo středníku, nakladatel „A : B“ jako „A, B“', async () => {
+  let K1 = await novy(); const v = (x) => K1.vydani({ records: [zaznam(x)] }, ISBN).vydani[0];
+  assert.equal(v({ title: 'Vymyšlená kniha : [první příběh] ; druhý příběh ; třetí' }).podtitul, 'první příběh, druhý příběh, třetí');
+  assert.equal(v({ title: 'Vymyšlená kniha : [román]' }).podtitul, 'román');
+  assert.equal(v({ title: 'Vymyšlená kniha : []' }).podtitul, null);
+  assert.equal(v({ publishers: ['Ukázka : Vzorek,'] }).nakladatel, 'Ukázka, Vzorek');
+  assert.equal(v({ publishers: ['Ukázka:Vzorek'] }).nakladatel, 'Ukázka:Vzorek');
+  // odpověď uložená verzí 3 se upraví při čtení, nový dotaz nejde ven
+  sklad.set('knihovna-odpovedi', JSON.stringify([[ISBN, { vydani: [{ ...v(), podtitul: '[a] ; b', nakladatel: 'A : B' }], celkem: 1 }]]));
+  K1 = await novy(); const r = (await K1.najdi(ISBN)).vydani[0];
+  assert.deepEqual([r.podtitul, r.nakladatel, dotazy.length], ['a, b', 'A, B', 0]);
+});
 test('typ: e-kniha a audiokniha se neoznačí jako tištěná ani s BOOKS v názvu, tištěná zůstane první', async () => {
   const K1 = await novy(), typ = (...f) => K1.vydani({ records: [zaznam({ formats: f })] }, ISBN).vydani[0].druh;
   for (const [f, druh] of [['0/BOOKS/', 'kniha'], ['0/EBOOK/', 'e-kniha'], ['0/EBOOKS/', 'e-kniha'], ['0/AUDIO/', 'audiokniha'], ['0/AUDIOBOOKS/', 'audiokniha'], ['0/AUDIO_BOOKS/', 'audiokniha'], ['0/MAPS/', 'jiný typ']]) assert.equal(typ(f), druh, f);
@@ -114,4 +126,12 @@ test('výpadek se neuloží a nic se samo neopakuje', async () => {
     await assert.rejects(K1.najdi(ISBN), (e) => e.druh === 'vypadek');
     assert.equal(dotazy.length, 1); assert.ok(!sklad.get('knihovna-odpovedi'));
   }
+});
+
+test('hledání podle názvu a autora: stejné počítadlo i paměť, záznam bez ISBN nemá přednost', async () => {
+  const K1 = await novy();
+  odpoved = { status: 'OK', records: [zaznam({ id: 'bez', cleanIsbn: '', publicationDates: ['1999'] }), zaznam({ id: 's' })] };
+  const r = await K1.najdi('Vymyšlená kniha Vzorový');
+  assert.deepEqual(r.vydani.map((v) => v.id), ['bez', 's']); assert.equal(K1.zbyva(), 19);
+  await K1.najdi('Vymyšlená kniha Vzorový'); assert.equal(dotazy.length, 1);
 });

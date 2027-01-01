@@ -11,7 +11,8 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Etapa 2, body 2 a 3 plánu nasazené 1. 1. 2027 (`ade59de`, verze 2):** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Push do `main` = nasazení, vždy až po potvrzení vlastníkem.
 - Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
 - Záloha z iPhonu je vyzkoušená a zkontrolovaná (1. 1. 2027). Oprava obnovy je v `main` (`7741347`).
-- **Etapa 3, čárový kód, nasazená 1. 1. 2027 (verze 3).** Zbývá zkouška vlastníka na iPhonu: 10 skutečných knih skenem.
+- **Etapa 3, čárový kód, splněná 1. 1. 2027 (verze 3 na webu).** Vlastník přidal na iPhonu 10 skutečných knih, funguje i opsané desetimístné ISBN.
+- **Etapa 4, fotka police, postavená ve větvi `rozpracovano` (verze 4), nic z ní neběží.** Migrace 002 není spuštěná, funkce `knihovna-cti-polici` není nasazená, klíč není vložený, AI se v testech jen napodobuje. Čeká na kontrolu migrace a funkce v chatu.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
@@ -37,6 +38,11 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Ukládání:** změna místa posílá vždy i místnost; prázdné pole je `null`; `update` a mazání knihy mají podmínku na původní `upraveno` jako text (`Date` ztratí mikrosekundy). Id nové knihy vzniká v appce, aby ji opakované uložení po výpadku nezdvojilo.
 - **Záloha:** JSON ze čerstvě načtených dat; když počet nesedí s databází, soubor nevznikne. Obnova jen ručně vlastníkem podle `sql/obnova_zalohy.sql`.
 - **Skutečné knihy:** před první z nich smazat zkušební knihu a vynulovat číslování přes `sql/vynulovani_cislovani.sql` (první bude K0001). Soubor se zastaví při víc než 1 knize. Spouští se až po kontrole v chatu, zatím nespuštěno.
+- **Jazyk z Knihovny.cz:** pole `languages` vrací API u běžných (MARC) záznamů prázdné, i když jazyk v jejich indexu je (ovladač čte `language`, index má `language_display_mv`). Není to chyba appky. Jazyk se neodhaduje, zůstává prázdný.
+- **Fotka police:** jedno volání AI na fotku, samo se nic neopakuje. Stejnou fotku pozná podle otisku a podruhé ji neplatí. Strop 40 čtení za den a vypršení rezervace po 5 minutách jsou v databázi (`rezervuj_cteni`). Fotka zůstává jen v telefonu (IndexedDB) a po uložení se smaže.
+- **Seznam z fotky** je od přečtení v tabulce `skeny`. Uloží se celý najednou funkcí `uloz_sken`, opakované uložení nic nepřidá. Shoda s knihou v soupisu se musí rozhodnout: další kus, přeskočit, jiná kniha.
+- **Bez migrace 002** appka fotku police neukáže a zbytek funguje, takže verze 4 smí na web i dřív.
+- **Edge Function** se nasazuje s `verify_jwt = false`, přihlášení i členství ověřuje sama. Pořadí: migrace 002, secret, funkce, zkouška.
 - **Dotazy na Knihovny.cz:** nejvýš 20 na zařízení, než odpoví provozovatel. Jdou po jednom s pauzou 0,7 s, po 403, 418 a 429 se appka na 30 minut odmlčí. Posledních 200 odpovědí je v zařízení, odhlášení je smaže, počítadlo ne.
 - **Skener v appce:** `.wasm` se stahuje až při spuštění skeneru, proto není v `SHELL` v `sw.js`. Fotoaparát zůstává zapnutý mezi knihami, vypne ho odchod, pozadí nebo minuta nečinnosti.
 - **Umístění při přidávání** se drží, dokud uživatel nezmění výběr v záhlaví. Úprava ani přesun jiné knihy ho nemění.
@@ -44,8 +50,9 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 ## Soubory
 
 - `scripts/cti_polici.py`: lokální zkouška čtení polic. `--odhad` nic neposílá. Klíč je v `.env` (`KNIHOVNA_ANTHROPIC_API_KEY`), výsledky jdou do `vysledky/`, obojí mimo git.
-- `PRAVIDLA_ETAPA4` ve stejném skriptu: dvě **neotestovaná** pravidla do promptu (useknuté knihy ze sousední police vynechat; gramodesky, CD a DVD jen jako upozornění).
-- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `knihovny.js` (hledání, paměť odpovědí, počítadlo), `skener.js` (fotoaparát a čtečka), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
+- `supabase/functions/knihovna-cti-polici/`: `jadro.ts` (celá logika, testuje se v Node), `index.ts` (připojení k Supabase a AI). `PROMPT` a `SCHEMA` musí být stejné jako v `cti_polici.py`.
+- `PRAVIDLA_ETAPA4` v `cti_polici.py`: dvě **neotestovaná** pravidla do promptu (useknuté knihy ze sousední police vynechat; gramodesky, CD a DVD jen jako upozornění).
+- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `knihovny.js` (hledání, paměť odpovědí, počítadlo), `skener.js` (fotoaparát a čtečka), `fotka.js` (zmenšení bez polohy, úložiště v telefonu), `police.js` (čtení, kontrola a uložení police), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
 - `pokus.html`, `pokus.js`: pokusná stránka z etapy 1 (skener, Knihovny.cz).
 - `vendor/`: čtečka kódů a supabase-js 2.121.0, `fonts/`: EB Garamond a Alegreya Sans, vše s licencemi.
 - `?debug=1` ukáže log. Nepatří do něj e-maily, tokeny ani názvy knih.
@@ -55,12 +62,12 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
 
-1. Etapa 3: vynulovat číslování (řeší se v chatu), potom na iPhonu přidat skenem 10 skutečných knih a zkontrolovat údaje. Obálky z Open Library přijdou s náhradními obálkami.
-2. Etapa 4: fotka police. Jen návrh, stavět až po schválení etapy 3. Otestovat obě nová pravidla promptu.
+1. Etapa 4: po kontrole v chatu spustit migraci 002, vlastník vloží klíč, nasadit funkci a verzi 4, na iPhonu vyfotit polici s 15 knihami (do 5 minut).
+2. Zkouška dvou nových pravidel promptu na 6 fotkách (asi 3 Kč), jen po výslovném potvrzení.
 3. Zbytek etapy 2: hledání, police, filtry, náhradní obálky, správa žánrů, počítač.
 4. Etapa 5: prodej.
 5. Etapa 6: dokončení.
 
 Plány jsou v `_pro_chat/posledni.md`.
 
-Na vlastníkovi: zkouška 10 knih na iPhonu, přidat druhého člena, odeslat dotaz Knihovny.cz.
+Na vlastníkovi: klíč `knihovna-edge` do Supabase secrets, přidat druhého člena, odeslat dotaz Knihovny.cz.

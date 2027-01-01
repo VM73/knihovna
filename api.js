@@ -1,5 +1,5 @@
 /* Diagnostika, přihlášení a data. Publishable klíč je veřejný, data chrání RLS (sql/001_init.sql). */
-const VERZE = 3; // zvyšuj spolu s CACHE v sw.js
+const VERZE = 4; // zvyšuj spolu s CACHE v sw.js
 const Q = new URLSearchParams(location.search);
 const DEBUG = Q.get('debug') === '1';
 const DEMO = Q.get('demo') === '1'; // ?demo=1 = vymyšlené knihy jen v paměti, bez Supabase
@@ -113,10 +113,11 @@ async function prihlas(email, heslo) {
 
 /* ---------- Data ---------- */
 // Zaseknutý dotaz na data skončí po 20 s, ať formulář nezůstane viset. Přihlášení má vlastní limity.
-const DATA_LIMIT_MS = 20000;
+const DATA_LIMIT_MS = 20000, CTENI_LIMIT_MS = 160000; // Edge Function běží nejvýš 150 s
 function fetchSLimitem(url, volby) {
-  if (!String(url).includes('/rest/v1/') || volby && volby.signal) return fetch(url, volby);
-  return fetch(url, Object.assign({}, volby, { signal: AbortSignal.timeout(DATA_LIMIT_MS) }));
+  const limit = String(url).includes('/rest/v1/') ? DATA_LIMIT_MS : String(url).includes('/functions/v1/') ? CTENI_LIMIT_MS : 0;
+  if (!limit || volby && volby.signal) return fetch(url, volby);
+  return fetch(url, Object.assign({}, volby, { signal: AbortSignal.timeout(limit) }));
 }
 function jeVypadek(e) { return !e.code && /fetch|load failed|network|abort|timeout|timed out/i.test((e.name || '') + ' ' + e.message); }
 async function dotaz(popis, d) {
@@ -160,6 +161,25 @@ const ApiSupabase = {
     let d = db.from(t).delete().eq('id', id);
     if (upraveno) d = d.eq('upraveno', upraveno);
     return (await dotaz('delete ' + t, d.select())).data.length > 0;
-  }
+  },
+  // Rozpracované police. null = migrace 002 ještě neběžela (nebo se vrátila), appka fotku police neukáže.
+  skeny: async function () {
+    try { return await nactiVse('skeny'); } catch (e) { if (e.code === 'PGRST205' || e.code === '42P01') return null; throw e; }
+  },
+  // Pošle fotku jednou a vrátí odpověď Edge Function { stav, duvod, sken }. Chyba = spojení se přerušilo a výsledek není známý.
+  cti: async function (foto, udaje) {
+    const s = (await sb.auth.getSession()).data.session;
+    if (s && s.expires_at - Date.now() / 1000 < 300) await sb.auth.refreshSession(); // přihlášení musí vydržet celé čtení
+    const telo = new FormData(); telo.append('foto', foto, 'police.jpg'); telo.append('udaje', JSON.stringify(udaje));
+    const r = await sb.functions.invoke('knihovna-cti-polici', { body: telo });
+    if (!r.error) return r.data;
+    const o = r.error.context;
+    log('čtení HTTP ' + (o && o.status || r.error.name));
+    if (o && o.status === 404) return { stav: 'chyba', duvod: 'nenasazeno' };
+    const d = o && typeof o.json === 'function' ? await o.json().catch(function () { return null; }) : null;
+    if (d && d.stav) return d;
+    throw new Error('spojení se přerušilo');
+  },
+  ulozSken: async function (id, upraveno) { return (await dotaz('rpc uloz_sken', db.rpc('uloz_sken', { p_id: id, p_upraveno: upraveno }))).data; }
 };
 const Api = DEMO ? ApiDemo : ApiSupabase;

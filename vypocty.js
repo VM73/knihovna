@@ -46,6 +46,21 @@
     });
   }
 
+  // Stejná kniha podle hřbetu: stejný název, a autor buď chybí, nebo má společné slovo (na hřbetu bývá jen příjmení)
+  function stejneNaPolici(knihy, k) {
+    const slova = function (v) { return bezDia(v).split(/[^\p{L}\p{N}]+/u).filter(Boolean); }, nazev = slova(k.nazev).join(' '), autor = slova(k.autor);
+    return knihy.filter(function (x) {
+      const a = slova(x.autor);
+      return x.id !== k.id && slova(x.nazev).join(' ') === nazev && (!a.length || !autor.length || a.join(' ') === autor.join(' ') || a.some(function (s) { return s.length > 2 && autor.includes(s); }));
+    });
+  }
+  // Největší velikost, kterou model využije: delší strana 2576 px a 4784 tokenů. Nikdy nezvětšuje. Stejně jako scripts/cti_polici.py.
+  function rozmerFotky(w, h) {
+    let m = Math.min(1, 2576 / Math.max(w, h));
+    while (Math.ceil(Math.round(w * m) / 28) * Math.ceil(Math.round(h * m) / 28) > 4784) m *= 0.995;
+    return { w: Math.max(1, Math.round(w * m)), h: Math.max(1, Math.round(h * m)) };
+  }
+
   // Obsah souboru zálohy. Když v datech chybí místo, místnost nebo žánr některé knihy, záloha nevznikne.
   function zaloha(data, verze, cas) {
     const id = function (t) { return new Map(data[t].map(function (x) { return [x.id, x]; })); };
@@ -58,10 +73,11 @@
     const pocty = {};
     ['mista', 'mistnosti', 'zanry', 'knihy'].forEach(function (t) { pocty[t] = data[t].length; });
     return { appka: 'knihovna', format: 1, vytvoreno: cas.toISOString(), verze_appky: verze, pocty: pocty,
-      mista: data.mista, mistnosti: data.mistnosti, zanry: data.zanry, knihy: data.knihy };
+      mista: data.mista, mistnosti: data.mistnosti, zanry: data.zanry,
+      knihy: data.knihy.slice().sort(function (a, b) { return a.cislo - b.cislo; }) };
   }
   function den(cas) { // RRRR-MM-DD podle hodin zařízení
     return cas.getFullYear() + '-' + String(cas.getMonth() + 1).padStart(2, '0') + '-' + String(cas.getDate()).padStart(2, '0');
   }
-  g.K = { text, klic, bezDia, podle, pouzite, sjednot, zmeny, cislo, pocet, knih, stejne, zaloha, den };
+  g.K = { text, klic, bezDia, podle, pouzite, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
 })(globalThis);
