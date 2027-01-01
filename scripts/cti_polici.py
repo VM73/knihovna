@@ -46,6 +46,11 @@ Pravidla:
 - Každou fyzickou knihu uveď jednou.
 - upozorneni: jen to, co na fotce opravdu je (zakryté knihy, hřbet otočený dozadu, druhá řada vzadu, rozmazaná fotka)."""
 
+# NEOTESTOVÁNO. Pravidla pro etapu 4, zatím se do PROMPT nepřidávají (změna promptu znamená nové placené volání).
+# Druhé pravidlo potřebuje i novou hodnotu "jine_medium" ve SCHEMA (upozorneni).
+PRAVIDLA_ETAPA4 = """- Ber jen knihy z focené police. Knihu, která do záběru zasahuje useknutá ze sousední police, vynech a nepočítej ji ani do necitelnych.
+- Gramodesky, CD a DVD nedávej mezi knihy ani do necitelnych. Když na fotce jsou, přidej do upozorneni hodnotu "jine_medium"."""
+
 
 def text_nebo_null():
     return {"anyOf": [{"type": "string"}, {"type": "null"}]}
