@@ -1,0 +1,93 @@
+// Čisté výpočty a zkouška obnovy zálohy do prázdné databáze (PGlite). Všechna data jsou vymyšlená.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import '../vypocty.js';
+const K = globalThis.K;
+
+test('text: ořízne mezery, prázdné je null', () => {
+  assert.equal(K.text('  Regál   1 '), 'Regál 1');
+  assert.equal(K.text('   '), null); assert.equal(K.text(''), null); assert.equal(K.text(null), null);
+});
+test('regál a police: stejné místo a místnost, existující název má přednost', () => {
+  const knihy = [
+    { misto_id: 'a', mistnost_id: 'x', regal: 'Regál 1', police: 'Police 2' }, { misto_id: 'a', mistnost_id: 'x', regal: 'Regál 1', police: 'Police 10' },
+    { misto_id: 'a', mistnost_id: null, regal: 'Skříň', police: null }, { misto_id: 'b', mistnost_id: 'y', regal: 'Jinde', police: null }
+  ];
+  assert.deepEqual(K.pouzite(knihy, 'regal', 'a', 'x'), ['Regál 1']);
+  assert.deepEqual(K.pouzite(knihy, 'police', 'a', 'x', 'regál 1'), ['Police 2', 'Police 10']);
+  assert.deepEqual(K.pouzite(knihy, 'regal', 'a', null), ['Skříň']);
+  assert.equal(K.sjednot(' regál  1 ', ['Regál 1']), 'Regál 1');
+  assert.equal(K.sjednot('Regál 2', ['Regál 1']), 'Regál 2');
+  assert.equal(K.sjednot('  ', ['Regál 1']), null);
+});
+test('změny: jen změněná pole, místo vždy s místností', () => {
+  const k = { nazev: 'A', autor: null, misto_id: 'm1', mistnost_id: 'r1' };
+  assert.deepEqual(K.zmeny(k, { ...k }), {});
+  assert.deepEqual(K.zmeny(k, { ...k, nazev: 'B' }), { nazev: 'B' });
+  assert.deepEqual(K.zmeny(k, { ...k, misto_id: 'm2', mistnost_id: null }), { misto_id: 'm2', mistnost_id: null });
+  assert.deepEqual(K.zmeny({ ...k, mistnost_id: null }, { ...k, misto_id: 'm2', mistnost_id: null }), { misto_id: 'm2', mistnost_id: null });
+  assert.deepEqual(K.zmeny(k, { ...k, mistnost_id: 'r2' }), { misto_id: 'm1', mistnost_id: 'r2' });
+});
+test('stejná kniha: podle ISBN, jinak název a autor bez diakritiky', () => {
+  const s = [{ id: 1, nazev: 'Žlutý dům', autor: 'Jan Vzor', isbn: '9788000000015' }];
+  assert.equal(K.stejne(s, { id: 2, nazev: 'zluty  DUM', autor: 'jan vzor' }).length, 1);
+  assert.equal(K.stejne(s, { id: 2, nazev: 'Jiný', isbn: '9788000000015' }).length, 1);
+  assert.equal(K.stejne(s, { id: 2, nazev: 'Žlutý dům', autor: 'Jan Vzor', isbn: '9788000000022' }).length, 0); // jiné vydání
+  assert.equal(K.stejne(s, { id: 1, nazev: 'Žlutý dům', autor: 'Jan Vzor' }).length, 0);
+});
+test('česká čísla, číslo knihy a datum souboru', () => {
+  assert.deepEqual([0, 1, 2, 4, 5, 22].map(K.knih), ['0 knih', '1 kniha', '2 knihy', '4 knihy', '5 knih', '22 knih']);
+  assert.equal(K.cislo(7), 'K0007'); assert.equal(K.cislo(12345), 'K12345');
+  assert.equal(K.den(new Date(2027, 0, 5, 23, 59)), '2027-01-05');
+});
+test('záloha odmítne knihu bez existujícího místa nebo s cizí místností', () => {
+  const d = { mista: [{ id: 'm' }, { id: 'n' }], mistnosti: [{ id: 'r', misto_id: 'n' }], zanry: [], knihy: [{ id: 1, misto_id: 'x' }] };
+  const pokus = (kniha) => () => K.zaloha({ ...d, knihy: [kniha] }, 2, new Date());
+  assert.throws(pokus({ misto_id: 'x' }), /změnil/);
+  assert.throws(pokus({ misto_id: 'm', mistnost_id: 'r' }), /změnil/);
+  assert.throws(pokus({ misto_id: 'm', zanr_id: 'z' }), /změnil/);
+  assert.equal(pokus({ misto_id: 'n', mistnost_id: 'r' })().pocty.knihy, 1);
+});
+
+// Stejný postup je v sql/obnova_zalohy.sql
+test('obnova: 1 250 knih ze zálohy do prázdné databáze, všechna pole shodná a číslování naváže', async () => {
+  const A = randomUUID(), B = randomUUID();
+  const cti = (f) => readFileSync(new URL('../sql/' + f, import.meta.url), 'utf8');
+  const nova = async () => {
+    const db = new PGlite();
+    await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+      create schema auth; create table auth.users (id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      insert into auth.users values ('${A}'), ('${B}');`);
+    await db.exec(cti('001_init.sql'));
+    return db;
+  };
+  // jako PostgREST: řádky jako JSON, časy jako text
+  const nacti = async (db) => Object.fromEntries(await Promise.all(['mista', 'mistnosti', 'zanry', 'knihy'].map(async (t) =>
+    [t, (await db.query(`select coalesce(json_agg(x order by id), '[]')::text j from knihovna.${t} x`)).rows[0].j]).map(async (p) => { const [t, j] = await p; return [t, JSON.parse(j)]; })));
+  const [stara, prazdna] = await Promise.all([nova(), nova()]);
+  await stara.exec(`
+    insert into knihovna.mista (nazev, poradi) values ('Dům', 1), ('Chalupa', 2);
+    insert into knihovna.mistnosti (misto_id, nazev) select id, 'Ložnice' from knihovna.mista;
+    insert into knihovna.knihy (nazev, autor, isbn, rok, kusu, misto_id, mistnost_id, zanr_id, regal, poznamka, pridal, upravil, vytvoreno, upraveno)
+    select 'Ukázka „' || n || '“ ěščř', case when n % 3 = 0 then 'Autor ' || n end, null, 1900 + n % 120, 1 + n % 2, r.misto_id, r.id,
+      (select id from knihovna.zanry order by poradi limit 1), 'Regál ' || n % 7, E'řádek 1\\nřádek 2 '' "', '${A}', '${B}', '2026-01-02 03:04:05.123456+00', '2026-05-06 07:08:09.654321+00'
+    from generate_series(1, 1250) n join lateral (select * from knihovna.mistnosti order by nazev, id offset n % 2 limit 1) r on true;
+    delete from knihovna.knihy where cislo = 5;`);
+  const puvodni = await nacti(stara);
+  const soubor = JSON.stringify(K.zaloha(puvodni, 2, new Date()));
+  assert.equal(JSON.parse(soubor).pocty.knihy, 1249);
+
+  const obnova = cti('obnova_zalohy.sql');
+  assert.ok(obnova.includes('SEM_VLOZ_OBSAH_ZALOHY'));
+  await assert.rejects(prazdna.exec(obnova), /zaloh/i); // bez vloženého souboru se nic nestane
+  await prazdna.exec('rollback').catch(() => {});
+  await prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor));
+  assert.deepEqual(await nacti(prazdna), puvodni);
+  const m = puvodni.mista[0].id;
+  assert.equal((await prazdna.query(`insert into knihovna.knihy (nazev, misto_id) values ('Další', '${m}') returning cislo`)).rows[0].cislo, 1251);
+  await assert.rejects(prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor)), /prazdn/i); // do plné databáze ne
+});

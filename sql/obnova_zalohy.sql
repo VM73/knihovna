@@ -1,0 +1,27 @@
+-- Obnova ze zálohy appky. NENÍ to migrace, spouští ji jen vlastník ručně v SQL Editoru, když se soupis ztratí.
+-- 1. Soupis musí být prázdný: žádné místo ani kniha. Jinak se obnova zastaví a nic nezmění.
+-- 2. V příkazu create temp table nahraď text mezi značkami $zaloha$ celým obsahem souboru knihovna-zaloha-RRRR-MM-DD.json.
+-- 3. Spusť. Proběhne celé, nebo vůbec. Členové v záloze nejsou, přidávají se zvlášť.
+-- Počítá se stejným projektem Supabase: účty, které knihy přidaly, musí v auth.users dál být.
+begin;
+create temp table zaloha on commit drop as select $zaloha$SEM_VLOZ_OBSAH_ZALOHY$zaloha$::text as t;
+
+do $$
+declare z jsonb; n bigint;
+begin
+  if (select left(ltrim(t), 1) from zaloha) is distinct from '{' then raise exception 'Chybi obsah zalohy'; end if;
+  select t::jsonb into z from zaloha;
+  if z->>'appka' is distinct from 'knihovna' or z->>'format' is distinct from '1' then raise exception 'Tohle neni zaloha Knihovny'; end if;
+  if exists (select 1 from knihovna.mista) or exists (select 1 from knihovna.knihy) then raise exception 'Soupis neni prazdny, obnova se zastavila'; end if;
+
+  delete from knihovna.zanry; -- výchozí žánry nahradí žánry ze zálohy
+  insert into knihovna.mista select * from jsonb_populate_recordset(null::knihovna.mista, z->'mista');
+  insert into knihovna.mistnosti select * from jsonb_populate_recordset(null::knihovna.mistnosti, z->'mistnosti');
+  insert into knihovna.zanry select * from jsonb_populate_recordset(null::knihovna.zanry, z->'zanry');
+  insert into knihovna.knihy overriding system value select * from jsonb_populate_recordset(null::knihovna.knihy, z->'knihy');
+
+  select count(*) into n from knihovna.knihy;
+  if n is distinct from (z->'pocty'->>'knihy')::bigint then raise exception 'Pocet knih nesedi: % misto %', n, z->'pocty'->>'knihy'; end if;
+  perform setval('knihovna.knihy_cislo_seq', greatest(1, (select coalesce(max(cislo), 1) from knihovna.knihy)), exists (select 1 from knihovna.knihy));
+end $$;
+commit;

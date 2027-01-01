@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/isbn.test.mjs tests/sql.test.mjs && playwright test",
+    "test": "npm run test:node && npm run test:chrome && npm run test:iphone",
+    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/sql.test.mjs",
     "test:isbn": "node --test tests/isbn.test.mjs",
     "test:sql": "node --test tests/sql.test.mjs",
-    "test:e2e": "playwright test",
-    "serve": "node tests/serve.mjs"
+    "serve": "node tests/serve.mjs",
+    "test:chrome": "playwright test --project=\"Pixel 7\" --project=\"w320\" --project=\"w390\" --project=\"w768\" --project=\"w1280\"",
+    "test:iphone": "playwright test --project=\"iPhone 13\""
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",

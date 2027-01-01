@@ -18,7 +18,7 @@ async function otevri(page, odpoved = { json: ZAZNAMY }) {
     if (u.startsWith('https://covers.openlibrary.org/')) return r.fulfill({ status: 404 });
     cizi.push(u); return r.abort();
   });
-  await page.goto('/?debug=1');
+  await page.goto('/pokus.html?debug=1');
   return { dotazy, cizi };
 }
 

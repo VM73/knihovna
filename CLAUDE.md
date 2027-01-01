@@ -7,8 +7,10 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 ## Stav (1. 1. 2027)
 
 - Etapa 0 (průzkum) a etapa 1 (ověření rizik) jsou uzavřené.
-- Na https://vm73.github.io/knihovna/ běží jen pokusná stránka z etapy 1 (`index.html`, `isbn.js`, `pokus.js`). Databáze ještě nemá nic.
-- Podrobné zadání (`ZADANI.md`), návrh obrazovek (`navrh/`) a souhrny (`_pro_chat/`) jsou jen lokálně, mimo git.
+- **Databáze hotová:** migrace 001 spuštěná 1. 1. 2027 (`20270101195835`, `knihovna_001_init`), znovu ji nespouštět. Schéma `knihovna` je v Exposed schemas. Na vlastníkovi zbývá spustit `sql/lokalni/001b_pristup.sql` (členové, soubor je mimo git).
+- **Etapa 2, body 2 a 3 plánu hotové ve větvi `rozpracovano`:** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Nenasazeno, push do `main` = nasazení, až po potvrzení vlastníkem.
+- Na https://vm73.github.io/knihovna/ zatím běží jen pokusná stránka z etapy 1. Po nasazení bude na `/pokus.html`.
+- Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
 
@@ -29,18 +31,25 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Skener:** soubor `.wasm` se ve WebKitu v testech občas zasekl (4 z 80), příčina neznámá. Proto limit 10 s a jedno opakování.
 - **Cache:** adresu `vm73.github.io` sdílí víc appek, service worker smí mazat jen vlastní cache (prefix `knihovna-`).
 - **Supabase:** bez `service_role`, migrace se spouští až po kontrole a potvrzení vlastníkem.
+- **Dashboard, Data API:** nepoužívat přepínače „Exposed tables“, „Exposed functions“ ani „Automatically expose new tables“. Mění práva v databázi a ta se u Knihovny řídí jen migracemi.
+- **Ukládání:** změna místa posílá vždy i místnost; prázdné pole je `null`; `update` a mazání knihy mají podmínku na původní `upraveno` jako text (`Date` ztratí mikrosekundy). Id nové knihy vzniká v appce, aby ji opakované uložení po výpadku nezdvojilo.
+- **Záloha:** JSON ze čerstvě načtených dat; když počet nesedí s databází, soubor nevznikne. Obnova jen ručně vlastníkem podle `sql/obnova_zalohy.sql`.
+- **Skutečné knihy** až po vyzkoušení zálohy na iPhonu. Potom smazat zkušební knihy a připravit ke schválení vynulování číslování (první skutečná kniha K0001).
 
 ## Soubory
 
 - `scripts/cti_polici.py`: lokální zkouška čtení polic. `--odhad` nic neposílá. Klíč je v `.env` (`KNIHOVNA_ANTHROPIC_API_KEY`), výsledky jdou do `vysledky/`, obojí mimo git.
 - `PRAVIDLA_ETAPA4` ve stejném skriptu: dvě **neotestovaná** pravidla do promptu (useknuté knihy ze sousední police vynechat; gramodesky, CD a DVD jen jako upozornění).
-- `vendor/`: čtečka kódů s licencemi.
-- Testy: `npm test` (ISBN v Node, stránka v Playwrightu: iPhone 13, Pixel 7, 320–1280 px).
+- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
+- `pokus.html`, `pokus.js`: pokusná stránka z etapy 1 (skener, Knihovny.cz).
+- `vendor/`: čtečka kódů a supabase-js 2.121.0, `fonts/`: EB Garamond a Alegreya Sans, vše s licencemi.
+- `?debug=1` ukáže log. Nepatří do něj e-maily, tokeny ani názvy knih.
+- Testy: `npm test` (Node, Chrome, iPhone), jen proti náhradě Supabase (`tests/supabase-mock.mjs`), do skutečné databáze nic nezapisují. WebKit pouštět samostatně a v jednom procesu, víc najednou se na Windows zasekává.
 
 ## Další kroky
 
-1. Etapa 2: databáze, přihlášení, místa a místnosti, police a seznam, hledání, filtry, ruční přidání, náhradní obálky, ikona. Nejdřív schválit plán a migraci 001.
+1. Etapa 2: po kontrole bodu 3 nasadit, vyzkoušet na iPhonu (hlavně zálohu). Pak bod 4 (police, seznam, hledání, filtry, náhradní obálky, správa žánrů) a bod 5 (počítač).
 2. Etapa 3: čárový kód a výběr vydání.
 3. Etapa 4: fotka police. Otestovat obě nová pravidla promptu.
 
-Na vlastníkovi: odeslat dotaz Knihovny.cz, před etapou 2 určit, kdo dostane přístup.
+Na vlastníkovi: spustit `001b_pristup.sql`, potvrdit nasazení, odeslat dotaz Knihovny.cz.
