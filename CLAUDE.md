@@ -7,9 +7,10 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 ## Stav (1. 1. 2027)
 
 - Etapa 0 (průzkum) a etapa 1 (ověření rizik) jsou uzavřené.
-- **Databáze hotová:** migrace 001 spuštěná 1. 1. 2027 (`20270101195835`, `knihovna_001_init`), znovu ji nespouštět. Schéma `knihovna` je v Exposed schemas. Na vlastníkovi zbývá spustit `sql/lokalni/001b_pristup.sql` (členové, soubor je mimo git).
-- **Etapa 2, body 2 a 3 plánu hotové ve větvi `rozpracovano`:** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Nenasazeno, push do `main` = nasazení, až po potvrzení vlastníkem.
-- Na https://vm73.github.io/knihovna/ zatím běží jen pokusná stránka z etapy 1. Po nasazení bude na `/pokus.html`.
+- **Databáze hotová:** migrace 001 spuštěná 1. 1. 2027 (`20270101195835`, `knihovna_001_init`), znovu ji nespouštět. Schéma `knihovna` je v Exposed schemas. V `knihovna.clenove` je 1 člen, druhý chybí; přidává ho vlastník přes `sql/lokalni/001b_pristup.sql` (mimo git).
+- **Etapa 2, body 2 a 3 plánu nasazené 1. 1. 2027 (`ade59de`, verze 2):** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Push do `main` = nasazení, vždy až po potvrzení vlastníkem.
+- Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
+- Bod 4 začít, až vlastník potvrdí, že záloha na iPhonu funguje.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
@@ -48,8 +49,8 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 ## Další kroky
 
-1. Etapa 2: po kontrole bodu 3 nasadit, vyzkoušet na iPhonu (hlavně zálohu). Pak bod 4 (police, seznam, hledání, filtry, náhradní obálky, správa žánrů) a bod 5 (počítač).
+1. Etapa 2: po potvrzení zálohy na iPhonu bod 4 (police, seznam, hledání, filtry, náhradní obálky, správa žánrů), pak bod 5 (počítač).
 2. Etapa 3: čárový kód a výběr vydání.
 3. Etapa 4: fotka police. Otestovat obě nová pravidla promptu.
 
-Na vlastníkovi: spustit `001b_pristup.sql`, potvrdit nasazení, odeslat dotaz Knihovny.cz.
+Na vlastníkovi: přidat druhého člena, vyzkoušet zálohu na iPhonu, odeslat dotaz Knihovny.cz.

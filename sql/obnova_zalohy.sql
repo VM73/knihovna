@@ -7,10 +7,10 @@ begin;
 create temp table zaloha on commit drop as select $zaloha$SEM_VLOZ_OBSAH_ZALOHY$zaloha$::text as t;
 
 do $$
-declare z jsonb; n bigint;
+declare z jsonb; n bigint; t text;
 begin
-  if (select left(ltrim(t), 1) from zaloha) is distinct from '{' then raise exception 'Chybi obsah zalohy'; end if;
-  select t::jsonb into z from zaloha;
+  if (select left(ltrim(zaloha.t), 1) from zaloha) is distinct from '{' then raise exception 'Chybi obsah zalohy'; end if;
+  select zaloha.t::jsonb into z from zaloha;
   if z->>'appka' is distinct from 'knihovna' or z->>'format' is distinct from '1' then raise exception 'Tohle neni zaloha Knihovny'; end if;
   if exists (select 1 from knihovna.mista) or exists (select 1 from knihovna.knihy) then raise exception 'Soupis neni prazdny, obnova se zastavila'; end if;
 
@@ -20,8 +20,11 @@ begin
   insert into knihovna.zanry select * from jsonb_populate_recordset(null::knihovna.zanry, z->'zanry');
   insert into knihovna.knihy overriding system value select * from jsonb_populate_recordset(null::knihovna.knihy, z->'knihy');
 
-  select count(*) into n from knihovna.knihy;
-  if n is distinct from (z->'pocty'->>'knihy')::bigint then raise exception 'Pocet knih nesedi: % misto %', n, z->'pocty'->>'knihy'; end if;
+  -- Počty v databázi musí sedět s počty zapsanými v záloze, jinak se všechno vrátí zpět
+  foreach t in array array['mista', 'mistnosti', 'zanry', 'knihy'] loop
+    execute format('select count(*) from knihovna.%I', t) into n;
+    if n is distinct from (z->'pocty'->>t)::bigint then raise exception 'Pocet nesedi (%): obnoveno %, v zaloze %', t, n, z->'pocty'->>t; end if;
+  end loop;
   perform setval('knihovna.knihy_cislo_seq', greatest(1, (select coalesce(max(cislo), 1) from knihovna.knihy)), exists (select 1 from knihovna.knihy));
 end $$;
 commit;

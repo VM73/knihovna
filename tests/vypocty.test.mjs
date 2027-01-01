@@ -80,11 +80,22 @@ test('obnova: 1 250 knih ze zálohy do prázdné databáze, všechna pole shodn�
   const puvodni = await nacti(stara);
   const soubor = JSON.stringify(K.zaloha(puvodni, 2, new Date()));
   assert.equal(JSON.parse(soubor).pocty.knihy, 1249);
+  console.log('velikost zálohy 1 249 knih: ' + Math.round(Buffer.byteLength(soubor) / 1024) + ' kB');
 
   const obnova = cti('obnova_zalohy.sql');
   assert.ok(obnova.includes('SEM_VLOZ_OBSAH_ZALOHY'));
   await assert.rejects(prazdna.exec(obnova), /zaloh/i); // bez vloženého souboru se nic nestane
   await prazdna.exec('rollback').catch(() => {});
+  // nesedící nebo chybějící počet kterékoli tabulky obnovu zastaví a nic nezůstane
+  const predtim = await nacti(prazdna);
+  for (const t of ['mista', 'mistnosti', 'zanry', 'knihy']) {
+    for (const pocet of [JSON.parse(soubor).pocty[t] + 1, undefined]) {
+      const vadna = JSON.parse(soubor); vadna.pocty[t] = pocet;
+      await assert.rejects(prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => JSON.stringify(vadna))), new RegExp('Pocet nesedi \\(' + t + '\\)'));
+      await prazdna.exec('rollback');
+      assert.deepEqual(await nacti(prazdna), predtim);
+    }
+  }
   await prazdna.exec(obnova.replace('SEM_VLOZ_OBSAH_ZALOHY', () => soubor));
   assert.deepEqual(await nacti(prazdna), puvodni);
   const m = puvodni.mista[0].id;
