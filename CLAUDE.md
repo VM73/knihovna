@@ -11,7 +11,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Etapa 2, body 2 a 3 plánu nasazené 1. 1. 2027 (`ade59de`, verze 2):** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Push do `main` = nasazení, vždy až po potvrzení vlastníkem.
 - Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
 - Záloha z iPhonu je vyzkoušená a zkontrolovaná (1. 1. 2027). Oprava obnovy je v `main` (`7741347`).
-- **Etapa 3, čárový kód (verze 3), hotová jen ve větvi `rozpracovano`, nenasazená.** Na skutečném iPhonu ještě nezkoušená. Push až po potvrzení vlastníkem.
+- **Etapa 3, čárový kód, nasazená 1. 1. 2027 (verze 3).** Zbývá zkouška vlastníka na iPhonu: 10 skutečných knih skenem.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
@@ -55,7 +55,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
 
-1. Etapa 3: zkontrolovat a nasadit verzi 3, vynulovat číslování, na iPhonu přidat skenem 10 skutečných knih a zkontrolovat údaje. Obálky z Open Library přijdou s náhradními obálkami.
+1. Etapa 3: vynulovat číslování (řeší se v chatu), potom na iPhonu přidat skenem 10 skutečných knih a zkontrolovat údaje. Obálky z Open Library přijdou s náhradními obálkami.
 2. Etapa 4: fotka police. Jen návrh, stavět až po schválení etapy 3. Otestovat obě nová pravidla promptu.
 3. Zbytek etapy 2: hledání, police, filtry, náhradní obálky, správa žánrů, počítač.
 4. Etapa 5: prodej.
@@ -63,4 +63,4 @@ Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Č
 
 Plány jsou v `_pro_chat/posledni.md`.
 
-Na vlastníkovi: potvrdit nasazení verze 3, přidat druhého člena, odeslat dotaz Knihovny.cz.
+Na vlastníkovi: zkouška 10 knih na iPhonu, přidat druhého člena, odeslat dotaz Knihovny.cz.

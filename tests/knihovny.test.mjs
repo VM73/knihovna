@@ -31,6 +31,13 @@ test('údaje: podtitul, autor bez roků života, nakladatel bez čárky, rok, ja
   assert.equal(v({ publicationDates: ['c2003'] }).rok, 2003);
   assert.equal(v({ title: 'Rok 1984' }).podtitul, null);
 });
+test('typ: e-kniha a audiokniha se neoznačí jako tištěná ani s BOOKS v názvu, tištěná zůstane první', async () => {
+  const K1 = await novy(), typ = (...f) => K1.vydani({ records: [zaznam({ formats: f })] }, ISBN).vydani[0].druh;
+  for (const [f, druh] of [['0/BOOKS/', 'kniha'], ['0/EBOOK/', 'e-kniha'], ['0/EBOOKS/', 'e-kniha'], ['0/AUDIO/', 'audiokniha'], ['0/AUDIOBOOKS/', 'audiokniha'], ['0/AUDIO_BOOKS/', 'audiokniha'], ['0/MAPS/', 'jiný typ']]) assert.equal(typ(f), druh, f);
+  assert.equal(typ('0/BOOKS/', '1/BOOKS/EBOOKS/'), 'e-kniha');
+  const r = K1.vydani({ records: [zaznam({ id: 'e', formats: ['0/EBOOKS/'] }), zaznam({ id: 'a', formats: ['0/AUDIOBOOKS/'] }), zaznam({ id: 'k' })] }, ISBN);
+  assert.deepEqual(r.vydani.map((v) => v.id), ['k', 'e', 'a']);
+});
 test('chybějící a nečekaná pole nespadnou a jsou prázdná', async () => {
   const K1 = await novy();
   assert.deepEqual(K1.vydani({ records: [{ id: 'x', title: 'Jen název' }] }, ISBN).vydani[0], { id: 'x', nazev: 'Jen název', podtitul: null, autor: null, nakladatel: null, rok: null, vydani: null, jazyk: null, isbn: null, druh: 'jiný typ' });

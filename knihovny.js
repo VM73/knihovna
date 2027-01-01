@@ -17,7 +17,8 @@
   function osoba(v) { return bezKonce(v.replace(/[,\s]*\(?(asi |cca )?\d{3,4}\??\s*[-–]\s*(\d{3,4}\??)?\)?[.\s]*$/, '')); } // bez roků života
   function druh(formaty) {
     const f = seznam(formaty).join(' ').toUpperCase();
-    return /BRAIL|BLIND|NEVIDOM/.test(f) ? 'pro nevidomé' : /BOOKS/.test(f) ? 'kniha' : /EBOOK/.test(f) ? 'e-kniha' : /AUDIO/.test(f) ? 'audiokniha' : 'jiný typ';
+    // BOOKS až nakonec: obsahuje ho i „EBOOKS“ a „AUDIOBOOKS“
+    return /BRAIL|BLIND|NEVIDOM/.test(f) ? 'pro nevidomé' : /EBOOK/.test(f) ? 'e-kniha' : /AUDIO/.test(f) ? 'audiokniha' : /BOOKS/.test(f) ? 'kniha' : 'jiný typ';
   }
   function zaznam(r) {
     const nazev = (bezKonce(r.title) || '').split(/\s+:\s+/), rok = seznam(r.publicationDates).join(' ').match(/1[4-9]\d\d|20\d\d/);
