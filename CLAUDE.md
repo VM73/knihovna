@@ -12,7 +12,9 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
 - Záloha z iPhonu je vyzkoušená a zkontrolovaná (1. 1. 2027). Oprava obnovy je v `main` (`7741347`).
 - **Etapa 3, čárový kód, splněná 1. 1. 2027 (verze 3 na webu).** Vlastník přidal na iPhonu 10 skutečných knih, funguje i opsané desetimístné ISBN.
-- **Etapa 4, fotka police, postavená ve větvi `rozpracovano` (verze 4), nic z ní neběží.** Migrace 002 není spuštěná, funkce `knihovna-cti-polici` není nasazená, klíč není vložený, AI se v testech jen napodobuje. Čeká na kontrolu migrace a funkce v chatu.
+- **Etapa 4, fotka police, nasazená 1. 1. 2027 (verze 4).** Zbývá zkouška vlastníka na iPhonu: polici s 15 knihami uložit do 5 minut. Skutečné čtení AI přes funkci zatím neproběhlo.
+- **Migrace 002 běžela 1. 1. 2027 ručně v SQL Editoru**, proto není v historii migrací. Znovu ji nespouštět. Ověřeno čtením databáze.
+- **Edge Function `knihovna-cti-polici`** je nasazená s `verify_jwt = false`, secret `KNIHOVNA_ANTHROPIC_API_KEY` vložil vlastník.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
@@ -43,7 +45,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Seznam z fotky** je od přečtení v tabulce `skeny`. Uloží se celý najednou funkcí `uloz_sken`, opakované uložení nic nepřidá. Shoda s knihou v soupisu se musí rozhodnout: další kus, přeskočit, jiná kniha.
 - **Bez migrace 002** appka fotku police neukáže a zbytek funguje, takže verze 4 smí na web i dřív.
 - **Edge Function** se nasazuje s `verify_jwt = false`, přihlášení i členství ověřuje sama. Pořadí: migrace 002, secret, funkce, zkouška.
-- **Dotazy na Knihovny.cz:** nejvýš 20 na zařízení, než odpoví provozovatel. Jdou po jednom s pauzou 0,7 s, po 403, 418 a 429 se appka na 30 minut odmlčí. Posledních 200 odpovědí je v zařízení, odhlášení je smaže, počítadlo ne.
+- **Dotazy na Knihovny.cz:** nejvýš 20 na zařízení, než odpoví provozovatel. Knihy z fotek se do té doby ukládají bez doplněných údajů. Jdou po jednom s pauzou 0,7 s, po 403, 418 a 429 se appka na 30 minut odmlčí. Posledních 200 odpovědí je v zařízení, odhlášení je smaže, počítadlo ne.
 - **Skener v appce:** `.wasm` se stahuje až při spuštění skeneru, proto není v `SHELL` v `sw.js`. Fotoaparát zůstává zapnutý mezi knihami, vypne ho odchod, pozadí nebo minuta nečinnosti.
 - **Umístění při přidávání** se drží, dokud uživatel nezmění výběr v záhlaví. Úprava ani přesun jiné knihy ho nemění.
 
@@ -62,12 +64,12 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
 
-1. Etapa 4: po kontrole v chatu spustit migraci 002, vlastník vloží klíč, nasadit funkci a verzi 4, na iPhonu vyfotit polici s 15 knihami (do 5 minut).
-2. Zkouška dvou nových pravidel promptu na 6 fotkách (asi 3 Kč), jen po výslovném potvrzení.
+1. Etapa 4: vlastník na iPhonu vyfotí skutečnou polici s 15 knihami (do 5 minut).
+2. Zkouška dvou nových pravidel promptu na 6 fotkách (asi 3 Kč). Rozhodne se po zkoušce na iPhonu, do té doby prompt neměnit.
 3. Zbytek etapy 2: hledání, police, filtry, náhradní obálky, správa žánrů, počítač.
 4. Etapa 5: prodej.
 5. Etapa 6: dokončení.
 
 Plány jsou v `_pro_chat/posledni.md`.
 
-Na vlastníkovi: klíč `knihovna-edge` do Supabase secrets, přidat druhého člena, odeslat dotaz Knihovny.cz.
+Na vlastníkovi: zkouška police na iPhonu, přidat druhého člena, odeslat dotaz Knihovny.cz.
