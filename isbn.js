@@ -1,0 +1,29 @@
+/* ISBN: kontrola a převod na ISBN-13. Čisté výpočty, testy v tests/isbn.test.mjs. */
+(function (g) {
+  function kontrolni13(s12) {
+    var n = 0;
+    for (var i = 0; i < 12; i++) n += Number(s12[i]) * (i % 2 ? 3 : 1);
+    return String((10 - n % 10) % 10);
+  }
+  function platne10(s) {
+    var n = 0;
+    for (var i = 0; i < 10; i++) n += (s[i] === 'X' ? 10 : Number(s[i])) * (10 - i);
+    return n % 11 === 0;
+  }
+  // Vrací { isbn: '978…' } nebo { chyba: 'hláška pro uživatele' }
+  function naIsbn13(vstup) {
+    var s = String(vstup == null ? '' : vstup).replace(/[\s-]/g, '').toUpperCase();
+    if (/^\d{13}$/.test(s)) {
+      if (!/^97[89]/.test(s)) return { chyba: 'Tohle není kód knihy. Kód knihy začíná 978 nebo 979.' };
+      if (kontrolni13(s) !== s[12]) return { chyba: 'ISBN nesedí, zkontroluj opsané číslice.' };
+      return { isbn: s };
+    }
+    if (/^\d{9}[\dX]$/.test(s)) {
+      if (!platne10(s)) return { chyba: 'ISBN nesedí, zkontroluj opsané číslice.' };
+      var z = '978' + s.slice(0, 9);
+      return { isbn: z + kontrolni13(z) };
+    }
+    return { chyba: 'ISBN má 10 nebo 13 číslic.' };
+  }
+  g.Isbn = { naIsbn13: naIsbn13 };
+})(globalThis);

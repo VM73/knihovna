@@ -1,0 +1,23 @@
+# Soukromé: nikdy do veřejného repa
+navrh/
+_pro_chat/
+testy-fotky/
+vysledky/
+ZADANI.md
+*.xlsx
+*.csv
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+*.JPG
+.env
+.env.*
+!.env.example
+
+# Nástroje
+.venv/
+__pycache__/
+node_modules/
+test-results/
+playwright-report/
