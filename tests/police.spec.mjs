@@ -135,6 +135,42 @@ test('nepovedené čtení: srozumitelný důvod, nic se neopakuje samo, placené
   if (fce.volani[0].foto) expect(fce.volani.map((v) => v.udaje.znovu)).toEqual([false, true, true, true, false, false, false, false, false]);
 });
 
+test('Fotka police je první, umístění i Vyfotit polici jsou vidět bez posouvání, výběr umístění je jen jeden', async ({ page }) => {
+  if (page.viewportSize().width === 320) await page.setViewportSize({ width: 320, height: 568 });
+  await pripravena(page, { uprav: (s, m) => s.skeny.push(sken(m, [radek('Jedna')], { regal: 'A' })) });
+  await expect(page.locator('#frm h2')).toHaveText(['Fotka police', 'Rozpracované police', 'Čárový kód']);
+  const poradi = await page.evaluate(() => ['[data-foto]', '#rozpracovane', '#skenovat', '#f_isbn', 'a[href="#/pridat/rucne"]'].map((s) => document.querySelector(s).getBoundingClientRect().top));
+  expect(poradi).toEqual([...poradi].sort((a, b) => a - b));
+  const videt = async () => { for (const e of ['summary', '.foto']) await expect(page.locator(e)).toBeInViewport({ ratio: 1 }); };
+  await expect(page.locator('.foto')).toHaveText('Vyfotit polici'); await videt(); await sirkaSedi(page);
+  await expect(page.locator('details')).toHaveCount(1); await expect(page.locator('#f_regal')).toBeHidden();
+  await page.locator('#kde').click();
+  await page.locator('#f_mistnost_id').selectOption({ label: 'Pracovna' }); await page.locator('#f_regal').fill('Regál u okna vlevo'); await page.locator('#f_police').fill('Třetí police odshora');
+  await sirkaSedi(page); await page.locator('#kde').click();
+  await expect(page.locator('#kde')).toHaveText('Dům, Pracovna, Regál u okna vlevo, Třetí police odshora'); await videt(); await sirkaSedi(page);
+});
+
+test('odmítnuté přihlášení (401): hláška i Zkusit znovu jsou vidět bez posouvání, další pokus projde', async ({ page }) => {
+  const sirka = page.viewportSize().width; if (sirka === 320) await page.setViewportSize({ width: 320, height: 568 }); // nejmenší iPhone
+  let o = { status: 401, telo: { stav: 'chyba', duvod: 'prihlaseni' } };
+  const { store, fce } = await pripravena(page, { uprav: (s, m, k) => { k.fce.seznam = patnact; k.fce.odpoved = (v, novy) => o || { telo: { stav: 'hotovo', sken: novy(), nove: true } }; } });
+  await page.locator('summary').click(); await page.locator('#f_mistnost_id').selectOption({ label: 'Pracovna' });
+  await page.locator('#f_regal').fill('Regál u okna vlevo'); await page.locator('#f_police').fill('Třetí police odshora');
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); // fotí se z odrolované stránky
+  await vyfot(page, await fotka(page, 'teal', 1500, 2000));
+  const videt = async () => {
+    await expect(page.locator('#chyba')).toHaveText('Server nepřijal přihlášení. Zkus to znovu, a když to nepomůže, odhlas se a znovu přihlas.');
+    await expect(page.locator('#chyba')).toBeInViewport({ ratio: 1 }); await expect(tl(page, 'Zkusit znovu')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.nahled img')).toBeVisible(); await sirkaSedi(page);
+  };
+  await videt();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); // i po druhém neúspěchu z odrolované stránky
+  await tl(page, 'Zkusit znovu').click(); await expect.poll(() => fce.volani.length).toBe(2); await videt();
+  await expect(page.getByText('Nové čtení se platí zvlášť')).toHaveCount(0);
+  o = null; await tl(page, 'Zkusit znovu').click();
+  await expect(tl(page, 'Uložit 15 knih')).toBeVisible(); expect(fce.volani.length).toBe(3); expect(store.skeny.length).toBe(1);
+});
+
 test('přerušené spojení: čtení mezitím doběhlo, druhé klepnutí ho jen převezme', async ({ page }) => {
   let s1; const { store } = await pripravena(page, { uprav: (s, m, k) => { k.fce.seznam = patnact; k.fce.odpoved = (v, novy) => { if (s1) return { telo: { stav: 'hotovo', sken: s1 } }; s1 = novy(); return 'sit'; }; } });
   await vyfot(page); await tl(page, 'Zkusit znovu').click();

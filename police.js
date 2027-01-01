@@ -15,15 +15,14 @@ const DUVODY = {
   odmitnuto: ['AI tuhle fotku odmítla přečíst. Vyfoť polici jinak.', true], neuplne: ['AI polici nedočetla. Vyfoť ji po menších částech.', true],
   odmitl_api: ['Služba AI čtení odmítla. Nejspíš je vyčerpaný měsíční limit, nebo neplatí klíč.', true],
   klic: ['Čtení fotek ještě není zapnuté, chybí klíč.'], nenasazeno: ['Čtení fotek ještě není zapnuté.'], zapis: ['Výsledek se nepodařilo uložit. Zkus to za 5 minut.'],
-  prihlaseni: ['Přihlášení vypršelo. Odhlas se a znovu přihlas.'], pristup: ['Účet nemá přístup ke Knihovně.'], velikost: ['Fotka je moc velká.'], typ: ['Tenhle typ souboru nejde přečíst.']
+  prihlaseni: ['Server nepřijal přihlášení. Zkus to znovu, a když to nepomůže, odhlas se a znovu přihlas.'], pristup: ['Účet nemá přístup ke Knihovně.'], velikost: ['Fotka je moc velká.'], typ: ['Tenhle typ souboru nejde přečíst.']
 };
 
 function stavSkenu(s) { return s.stav === 'cte' && Date.now() - new Date(s.rezervovano) > VYPRSI_MS ? 'preruseno' : s.stav; }
 function vstupFotky(text, trida) { return '<label class="tl foto ' + (trida || '') + '">' + text + '<input type="file" accept="image/jpeg,image/png" data-foto aria-label="' + text + '"></label>'; }
-function kartaPolice() { // na obrazovce Přidat; bez migrace 002 se neukáže
-  if (!S.skeny) return '';
+function kartaPolice() { // první na obrazovce Přidat; výběr umístění v ní platí i pro skener a ISBN
   const otevrene = S.skeny.filter(function (s) { return !['ulozeno', 'zruseno'].includes(s.stav); }).sort(function (a, b) { return a.vytvoreno < b.vytvoreno ? 1 : -1; });
-  return '<div class="karta vnitrek"><h2>Fotka police</h2><p>Vyfoť jednu polici zblízka a zepředu, ať jdou přečíst hřbety.</p>' + vstupFotky('Vyfotit polici') + '</div>' +
+  return '<div class="karta vnitrek"><h2>Fotka police</h2><p>Vyfoť jednu polici zblízka a zepředu, ať jdou přečíst hřbety.</p>' + umisteniSbalene(vychoziUmisteni(), true) + vstupFotky('Vyfotit polici', 'hlavni') + '</div>' +
     (otevrene.length ? '<div class="karta" id="rozpracovane"><h2 class="nadpis-karty">Rozpracované police</h2>' + otevrene.map(function (s) {
       const stav = stavSkenu(s);
       return '<a class="kniha" href="#/police/' + h(s.id) + '"><p>' + h(umisteni(s) || 'Bez umístění') + '</p><p class="vedlejsi mensi">' + (stav === 'kontrola' ? K.knih(s.knihy.length) + ' ke kontrole' : stav === 'cte' ? 'Čte se' : 'Čtení se nepovedlo') + ', ' + datum(s.vytvoreno) + '</p></a>';

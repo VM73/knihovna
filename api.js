@@ -1,5 +1,5 @@
 /* Diagnostika, přihlášení a data. Publishable klíč je veřejný, data chrání RLS (sql/001_init.sql). */
-const VERZE = 4; // zvyšuj spolu s CACHE v sw.js
+const VERZE = 5; // zvyšuj spolu s CACHE v sw.js
 const Q = new URLSearchParams(location.search);
 const DEBUG = Q.get('debug') === '1';
 const DEMO = Q.get('demo') === '1'; // ?demo=1 = vymyšlené knihy jen v paměti, bez Supabase

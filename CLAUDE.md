@@ -4,7 +4,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 **Repo je veřejné.** Nikdy sem nepatří fotky polic, seznam knih, jména rodiny, názvy skutečných míst ani klíče. Ukázková data jsou vymyšlená.
 
-## Stav (1. 1. 2027)
+## Stav (2. 1. 2027)
 
 - Etapa 0 (průzkum) a etapa 1 (ověření rizik) jsou uzavřené.
 - **Databáze hotová:** migrace 001 spuštěná 1. 1. 2027 (`20270101195835`, `knihovna_001_init`), znovu ji nespouštět. Schéma `knihovna` je v Exposed schemas. V `knihovna.clenove` je 1 člen, druhý chybí; přidává ho vlastník přes `sql/lokalni/001b_pristup.sql` (mimo git).
@@ -12,7 +12,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
 - Záloha z iPhonu je vyzkoušená a zkontrolovaná (1. 1. 2027). Oprava obnovy je v `main` (`7741347`).
 - **Etapa 3, čárový kód, splněná 1. 1. 2027 (verze 3 na webu).** Vlastník přidal na iPhonu 10 skutečných knih, funguje i opsané desetimístné ISBN.
-- **Etapa 4, fotka police, nasazená 1. 1. 2027 (verze 4).** Zbývá zkouška vlastníka na iPhonu: polici s 15 knihami uložit do 5 minut. Skutečné čtení AI přes funkci zatím neproběhlo.
+- **Etapa 4, fotka police, nasazená 1. 1. 2027, opravená 2. 1. 2027 (verze 5).** První zkouška na iPhonu selhala: funkce vracela 401 každému přihlášenému kvůli zdvojené hlavičce `Authorization`. Zbývá nová zkouška vlastníka: polici s 15 knihami uložit do 5 minut. Skutečné čtení AI přes funkci zatím neproběhlo.
 - **Migrace 002 běžela 1. 1. 2027 ručně v SQL Editoru**, proto není v historii migrací. Znovu ji nespouštět. Ověřeno čtením databáze.
 - **Edge Function `knihovna-cti-polici`** je nasazená s `verify_jwt = false`, secret `KNIHOVNA_ANTHROPIC_API_KEY` vložil vlastník.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
@@ -46,13 +46,15 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Bez migrace 002** appka fotku police neukáže a zbytek funguje, takže verze 4 smí na web i dřív.
 - **Edge Function** se nasazuje s `verify_jwt = false`, přihlášení i členství ověřuje sama. Pořadí: migrace 002, secret, funkce, zkouška.
 - **Dotazy na Knihovny.cz:** nejvýš 20 na zařízení, než odpoví provozovatel. Knihy z fotek se do té doby ukládají bez doplněných údajů. Jdou po jednom s pauzou 0,7 s, po 403, 418 a 429 se appka na 30 minut odmlčí. Posledních 200 odpovědí je v zařízení, odhlášení je smaže, počítadlo ne.
+- **Klient Supabase ve funkci:** hlavička v `global.headers` musí být `Authorization` s velkým A. S malým přidá supabase-js pro auth vlastní, odejde `Bearer X, Bearer X` a `getUser` selže. Nastavení je jen v `klient.ts`, hlídá ho `tests/klient.test.mjs` skutečným klientem proti serveru, který zdvojenou hlavičku odmítne. Proč funkce odmítla přihlášení, je v jejím logu (krátká platnost tokenu, nebo kód z `getUser`).
+- **Obrazovka Přidat:** první je karta Fotka police, pod ní rozpracované police. Jediný výběr umístění je v té kartě a platí i pro skener a ISBN. Spuštěný skener appka sama odroluje do záběru.
 - **Skener v appce:** `.wasm` se stahuje až při spuštění skeneru, proto není v `SHELL` v `sw.js`. Fotoaparát zůstává zapnutý mezi knihami, vypne ho odchod, pozadí nebo minuta nečinnosti.
 - **Umístění při přidávání** se drží, dokud uživatel nezmění výběr v záhlaví. Úprava ani přesun jiné knihy ho nemění.
 
 ## Soubory
 
 - `scripts/cti_polici.py`: lokální zkouška čtení polic. `--odhad` nic neposílá. Klíč je v `.env` (`KNIHOVNA_ANTHROPIC_API_KEY`), výsledky jdou do `vysledky/`, obojí mimo git.
-- `supabase/functions/knihovna-cti-polici/`: `jadro.ts` (celá logika, testuje se v Node), `index.ts` (připojení k Supabase a AI). `PROMPT` a `SCHEMA` musí být stejné jako v `cti_polici.py`.
+- `supabase/functions/knihovna-cti-polici/`: `jadro.ts` (celá logika, testuje se v Node), `klient.ts` (nastavení klienta Supabase), `index.ts` (připojení k Supabase a AI). `PROMPT` a `SCHEMA` musí být stejné jako v `cti_polici.py`.
 - `PRAVIDLA_ETAPA4` v `cti_polici.py`: dvě **neotestovaná** pravidla do promptu (useknuté knihy ze sousední police vynechat; gramodesky, CD a DVD jen jako upozornění).
 - `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `knihovny.js` (hledání, paměť odpovědí, počítadlo), `skener.js` (fotoaparát a čtečka), `fotka.js` (zmenšení bez polohy, úložiště v telefonu), `police.js` (čtení, kontrola a uložení police), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
 - `pokus.html`, `pokus.js`: pokusná stránka z etapy 1 (skener, Knihovny.cz).

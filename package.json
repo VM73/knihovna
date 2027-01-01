@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "npm run test:node && npm run test:chrome && npm run test:iphone",
-    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/knihovny.test.mjs tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs",
+    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/knihovny.test.mjs tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs tests/klient.test.mjs",
     "test:isbn": "node --test tests/isbn.test.mjs",
-    "test:sql": "node --test tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs",
+    "test:sql": "node --test tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs tests/klient.test.mjs",
     "serve": "node tests/serve.mjs",
     "test:chrome": "playwright test --project=\"Pixel 7\" --project=\"w320\" --project=\"w390\" --project=\"w768\" --project=\"w1280\"",
     "test:iphone": "playwright test --project=\"iPhone 13\""
@@ -14,6 +14,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
     "@playwright/test": "^1.66.1",
+    "@supabase/supabase-js": "2.121.0",
     "zxing-wasm": "^3.1.9"
   }
 }

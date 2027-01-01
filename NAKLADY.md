@@ -7,8 +7,8 @@ Kurz 21 Kč/$ je předpoklad z 1. 1. 2027. Čistý čas je podle časů sezení,
 | 0 + 1 (1. 1. 2027) | asi 65 min | předplatné; asi 104 tis. tokenů výstup, 13,9 mil. vstup (z toho 13,4 mil. z cache), ekvivalent asi 170 Kč | 12 volání, **3,00 Kč** (Sonnet 2,79 Kč, Haiku 0,21 Kč) | veřejné Pages zdarma, vlastní Actions 0 min | beze změny, jen čtení |
 | 2, body 2 a 3 (1. 1. 2027) | asi 69 min | předplatné; asi 155 tis. tokenů výstup, 14,7 mil. vstup (z toho 14,1 mil. z cache), ekvivalent asi 215 Kč | 0 | 0 min | migrace 001, jednotky kB |
 | 3, čárový kód (1. 1. 2027) | asi 31 min | předplatné; asi 97 tis. výstup, 10,4 mil. vstup (10,1 mil. z cache), ekvivalent asi 140 Kč | 0 | 0 min | beze změny |
-| 4, fotka police, stavba a nasazení (1. 1. 2027) | asi 30 min | předplatné; asi 135 tis. výstup, 11,1 mil. vstup (10,7 mil. z cache), ekvivalent asi 165 Kč | 0, v testech napodobeno | 0 min | migrace 002 a funkce `knihovna-cti-polici`, 0 Kč |
-| **Celkem** | **asi 195 min** | **ekvivalent asi 690 Kč** | **3,00 Kč** | **0 Kč** | **0 Kč** |
+| 4, fotka police, stavba, nasazení a oprava přihlášení (1. a 2. 1. 2027) | asi 43 min | předplatné; asi 173 tis. výstup, 19,6 mil. vstup (19,1 mil. z cache), ekvivalent asi 255 Kč | 0, v testech napodobeno | 0 min | migrace 002 a funkce `knihovna-cti-polici`, 0 Kč |
+| **Celkem** | **asi 208 min** | **ekvivalent asi 780 Kč** | **3,00 Kč** | **0 Kč** | **0 Kč** |
 
 Ekvivalent je podle ceníku Claude Opus 5.6 (vstup 4 $, zápis do cache 8 $, čtení z cache 0,20 $, výstup 20 $ za milion tokenů). Skutečně se platí jen předplatné.
 

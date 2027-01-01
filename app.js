@@ -282,7 +282,8 @@ function zmenaUmisteni(e) { // společné pro formulář i skener
   if (e.type === 'change' && e.target.name === 'misto_id') frm.mistnost_id.innerHTML = moznosti(mistnostiMista(frm.misto_id.value), null, 'Bez místnosti');
   if (e.type === 'change' || e.target.name === 'regal' || e.target.name === 'police') nabidky();
   ['misto_id', 'mistnost_id', 'regal', 'police'].forEach(function (p) { u[p] = K.text(frm[p].value); });
-  if ($('#kde')) $('#kde').textContent = umisteni(u);
+  const kde = $('#kde'), text = umisteni(u);
+  if (kde && kde.textContent !== text) kde.textContent = text; // přepsání mezi stiskem a puštěním by klepnutí na řádek zahodilo
   return u;
 }
 // jenUmisteni = přesun: stejný formulář jen s umístěním. p = kniha podle ISBN, s vybraným vydáním nebo bez něj.
@@ -420,14 +421,14 @@ async function konflikt(f) {
 function presto() { F.upraveno = F.novaVerze; $('#konflikt').innerHTML = ''; return uloz(); }
 
 /* ---------- Přidání podle ISBN ---------- */
-function umisteniSbalene(k) { return '<details class="karta vnitrek"><summary><span>Umístění: <span id="kde">' + h(umisteni(k)) + '</span></span></summary>' + poleUmisteni(k) + '</details>'; }
+function umisteniSbalene(k, vKarte) { return '<details' + (vKarte ? '' : ' class="karta vnitrek"') + '><summary><span>Umístění: <span id="kde">' + h(umisteni(k)) + '</span></span></summary>' + poleUmisteni(k) + '</details>'; }
 function vSken() {
   if (!S.mista.length) return vKnihy();
-  hlavni('Přidat', '<form id="frm" novalidate>' + umisteniSbalene(vychoziUmisteni()) +
+  hlavni('Přidat', '<form id="frm" novalidate>' + (S.skeny ? kartaPolice() : umisteniSbalene(vychoziUmisteni())) +
     '<div class="karta vnitrek"><h2>Čárový kód</h2><video id="video" playsinline muted hidden></video><p id="sken-stav" role="status">Kód je na zadní straně knihy.</p>' +
     '<button type="button" class="tl hlavni" id="skenovat" data-akce="skenuj">Spustit skener</button></div>' +
     '<div class="karta vnitrek">' + pole(['isbn', 'ISBN', 'inputmode="text" autocomplete="off"', NAPOVEDA_ISBN]) + '<button class="tl">Hledat</button></div>' +
-    '<a class="tl" href="#/pridat/rucne">Vyplnit ručně bez ISBN</a>' + kartaPolice() +
+    '<a class="tl" href="#/pridat/rucne">Vyplnit ručně bez ISBN</a>' +
     '<p class="vedlejsi mensi" id="dotazy">Údaje o knihách jsou z Knihovny.cz. Zbývá ' + Knihovny.zbyva() + ' z ' + Knihovny.MAX_DOTAZU + ' zkušebních dotazů.</p></form>');
   const frm = $('#frm');
   nabidky();
@@ -460,7 +461,10 @@ async function spustSkener(navazat) {
       if (r.chyba) { stavSkeneru(r.chyba, true); return false; }
       pridejIsbn(r.isbn, true);
       return true;
-    }, naKonec, navazat)) stavSkeneru(navazat ? 'Namiř na čárový kód další knihy.' : 'Namiř na čárový kód na zadní straně knihy.');
+    }, naKonec, navazat)) {
+      stavSkeneru(navazat ? 'Namiř na čárový kód další knihy.' : 'Namiř na čárový kód na zadní straně knihy.');
+      video.parentNode.scrollIntoView({ block: 'nearest' }); // nad skenerem je karta Fotka police
+    }
   } catch (e) { if (tl.isConnected) stavSkeneru(e.message, true); }
 }
 async function pridejIsbn(isbn, kamera) {

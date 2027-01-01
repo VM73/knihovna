@@ -66,7 +66,7 @@ test('deset knih za sebou: umístění se drží, fotoaparát se zapne jednou, �
   await sirkaSedi(page);
   await tl(page, 'Spustit skener').click();
   for (let i = 1; i <= 10; i++) {
-    await expect(page.locator('#sken-stav')).toContainText('Namiř');
+    await expect(page.locator('#sken-stav')).toContainText('Namiř'); await expect(page.locator('#video')).toBeInViewport({ ratio: 1 });
     await pred(page, isbn13(800000000 + i));
     await expect(page.locator('#f_isbn')).toHaveValue(isbn13(800000000 + i));
     await expect(page.locator('#zprava')).toContainText('Ukázkové nakladatelství, 2019, Vydání druhé, čeština');

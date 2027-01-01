@@ -41,7 +41,7 @@ export type Odpoved = {
 };
 export type Okoli = {
   klicNastaven: boolean;
-  uzivatel: () => Promise<boolean>; // platný přihlášený uživatel podle tokenu z požadavku
+  uzivatel: () => Promise<string | null>; // null = platný přihlášený uživatel, jinak kód chyby z getUser
   rpc: (funkce: string, parametry?: Json) => Promise<{ data: any; error: { code?: string; message: string } | null }>;
   ai: (fotkaBase64: string) => Promise<Odpoved>; // právě jedno volání, bez opakování
   log: (zprava: string) => void; // nikdy názvy knih, e-maily ani tokeny
@@ -79,7 +79,8 @@ export async function obsluz(req: Request, o: Okoli): Promise<Response> {
 
   // 1. Přihlášení a členství
   const token = (req.headers.get('authorization') || '').replace(/^Bearer /i, '');
-  if (platnost(token) < MIN_PLATNOST_S || !await o.uzivatel()) return chyba(401, 'prihlaseni');
+  const odmitnuti = platnost(token) < MIN_PLATNOST_S ? 'krátká platnost tokenu' : await o.uzivatel();
+  if (odmitnuti !== null) { o.log('přihlášení: ' + odmitnuti); return chyba(401, 'prihlaseni'); }
   const clen = await o.rpc('smi');
   if (clen.error) return chyba(502, 'databaze');
   if (clen.data !== true) return chyba(403, 'pristup');

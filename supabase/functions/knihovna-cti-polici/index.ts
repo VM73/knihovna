@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0';
 import { EFFORT, MAX_VYSTUP, MODEL, obsluz, PROMPT, SCHEMA } from './jadro.ts';
+import { nastaveniKlienta } from './klient.ts';
 
 const SUPABASE_KEY = 'sb_publishable_6mo7Xg3GQ4GTi9Qu7AAeKw_HKPSXacV'; // veřejný, stejný jako v api.js
 const klic = Deno.env.get('KNIHOVNA_ANTHROPIC_API_KEY') || '';
@@ -11,12 +12,13 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 Deno.serve((req) => {
   const authorization = req.headers.get('authorization') || '';
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, SUPABASE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { authorization } }
-  });
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, SUPABASE_KEY, nastaveniKlienta(authorization));
   const prace = obsluz(req, {
     klicNastaven: !!klic,
-    uzivatel: async () => !!(await sb.auth.getUser(authorization.replace(/^Bearer /i, ''))).data.user,
+    uzivatel: async () => {
+      const { data, error } = await sb.auth.getUser(authorization.replace(/^Bearer /i, ''));
+      return data.user ? null : String(error?.code || error?.status || error?.name || 'bez_uzivatele');
+    },
     rpc: async (funkce, parametry) => await sb.schema('knihovna').rpc(funkce, parametry),
     ai: (fotka) => new Anthropic({ apiKey: klic, maxRetries: 0, timeout: 120_000 }).messages.create({
       model: MODEL,

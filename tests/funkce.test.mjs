@@ -28,7 +28,7 @@ const jpeg = () => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Buffer.from('fotka
 function posli(foto, { kdo = A, za, udaje = {}, klic = true, ...init } = {}) {
   const f = new FormData(); f.set('foto', new Blob([foto]), 'police.jpg'); f.set('udaje', JSON.stringify({ misto_id: misto, regal: ' Regál 1 ', ...udaje }));
   return obsluz(new Request('http://x/', { method: 'POST', body: f, headers: kdo ? { authorization: 'Bearer ' + jwt(kdo, za) } : {}, ...init }), {
-    klicNastaven: klic, pauza: 1, log: (z) => log.push(z), uzivatel: async () => prihlasen,
+    klicNastaven: klic, pauza: 1, log: (z) => log.push(z), uzivatel: async () => prihlasen ? null : 'bad_jwt',
     ai: async (b64) => { volani.push(b64); return ai(); },
     rpc: async (fn, p = {}) => {
       const ch = rpcChyba?.(fn); if (ch) return { data: null, error: ch };
@@ -65,7 +65,8 @@ test('bez přihlášení, bez členství, bez klíče a s krátkou platností se
   for (const [volby, status, duvod] of [[{ kdo: null }, 401, 'prihlaseni'], [{ za: 100 }, 401, 'prihlaseni'], [{ kdo: C }, 403, 'pristup'], [{ klic: false }, 503, 'klic']]) {
     const r = await posli(jpeg(), volby); assert.deepEqual([r.status, r.stav, r.duvod], [status, 'chyba', duvod]);
   }
-  prihlasen = false; assert.equal((await posli(jpeg())).status, 401);
+  log = []; await posli(jpeg(), { za: 100 }); assert.deepEqual(log, ['přihlášení: krátká platnost tokenu', 'odmítnuto: prihlaseni']);
+  log = []; prihlasen = false; assert.equal((await posli(jpeg())).status, 401); assert.deepEqual(log, ['přihlášení: bad_jwt', 'odmítnuto: prihlaseni']);
   assert.equal(volani.length, 0); assert.equal(await pocet(), pred);
 });
 test('nesprávný soubor a požadavek', async () => {
