@@ -10,7 +10,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Databáze hotová:** migrace 001 spuštěná 1. 1. 2027 (`20270101195835`, `knihovna_001_init`), znovu ji nespouštět. Schéma `knihovna` je v Exposed schemas. V `knihovna.clenove` je 1 člen, druhý chybí; přidává ho vlastník přes `sql/lokalni/001b_pristup.sql` (mimo git).
 - **Etapa 2, body 2 a 3 plánu nasazené 1. 1. 2027 (`ade59de`, verze 2):** přihlášení, kostra, místa, místnosti, ruční přidání, detail, záloha. Push do `main` = nasazení, vždy až po potvrzení vlastníkem.
 - Web: https://vm73.github.io/knihovna/, ukázka `?demo=1`, pokusná stránka z etapy 1 na `/pokus.html`.
-- Bod 4 začít, až vlastník potvrdí, že záloha na iPhonu funguje.
+- Oprava obnovy zálohy je jen ve větvi `rozpracovano`. Push až po výslovném potvrzení vlastníkem, záloha na iPhonu zatím potvrzená není.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
 
 ### Výsledek etapy 1
@@ -49,8 +49,14 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 ## Další kroky
 
-1. Etapa 2: po potvrzení zálohy na iPhonu bod 4 (police, seznam, hledání, filtry, náhradní obálky, správa žánrů), pak bod 5 (počítač).
-2. Etapa 3: čárový kód a výběr vydání.
-3. Etapa 4: fotka police. Otestovat obě nová pravidla promptu.
+Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
+
+1. Etapa 3: čárový kód a výběr vydání. Bez AI, pokud možno bez migrace. Plán čeká na schválení.
+2. Etapa 4: fotka police. Jen návrh, stavět až po schválení etapy 3. Otestovat obě nová pravidla promptu.
+3. Zbytek etapy 2: hledání, police, filtry, náhradní obálky, správa žánrů, počítač.
+4. Etapa 5: prodej.
+5. Etapa 6: dokončení.
+
+Plány jsou v `_pro_chat/posledni.md`.
 
 Na vlastníkovi: přidat druhého člena, vyzkoušet zálohu na iPhonu, odeslat dotaz Knihovny.cz.

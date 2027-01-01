@@ -1,8 +1,17 @@
+set client_encoding to 'UTF8'; -- musi zustat na prvnim radku: psql ve Windows by jinak cestinu v souboru precetl spatne
 -- Obnova ze zálohy appky. NENÍ to migrace, spouští ji jen vlastník ručně v SQL Editoru, když se soupis ztratí.
 -- 1. Soupis musí být prázdný: žádné místo ani kniha. Jinak se obnova zastaví a nic nezmění.
 -- 2. V příkazu create temp table nahraď text mezi značkami $zaloha$ celým obsahem souboru knihovna-zaloha-RRRR-MM-DD.json.
 -- 3. Spusť. Proběhne celé, nebo vůbec. Členové v záloze nejsou, přidávají se zvlášť.
 -- Počítá se stejným projektem Supabase: účty, které knihy přidaly, musí v auth.users dál být.
+--
+-- Když SQL Editor velkou zálohu nepřijme, spusť stejný soubor přes psql (návrh, zatím nevyzkoušeno):
+--   a) Zkopíruj ho do sql/lokalni/obnova.sql (mimo git), vlož zálohu a ulož jako UTF-8 bez BOM.
+--   b) Adresu typu Session pooler vezmi v dashboardu pod Connect, bez hesla. Heslo zadej až na výzvu.
+--   c) V PowerShellu:
+--        $env:PGCLIENTENCODING = 'UTF8'
+--        psql -v ON_ERROR_STOP=1 -f sql/lokalni/obnova.sql "<adresa>"
+--   d) Zkontroluj v appce počty a háčky v názvech, potom soubor obnova.sql smaž.
 begin;
 create temp table zaloha on commit drop as select $zaloha$SEM_VLOZ_OBSAH_ZALOHY$zaloha$::text as t;
 

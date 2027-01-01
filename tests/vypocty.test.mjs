@@ -83,7 +83,8 @@ test('obnova: 1 250 knih ze zálohy do prázdné databáze, všechna pole shodn�
   console.log('velikost zálohy 1 249 knih: ' + Math.round(Buffer.byteLength(soubor) / 1024) + ' kB');
 
   const obnova = cti('obnova_zalohy.sql');
-  assert.ok(obnova.includes('SEM_VLOZ_OBSAH_ZALOHY'));
+  assert.equal(obnova.split('SEM_VLOZ_OBSAH_ZALOHY').length, 2); // zástupný text jen jednou
+  assert.match(obnova, /^set client_encoding to 'UTF8';[\x20-\x7e]*\r?\n/); // první řádek, bez BOM a bez diakritiky
   await assert.rejects(prazdna.exec(obnova), /zaloh/i); // bez vloženého souboru se nic nestane
   await prazdna.exec('rollback').catch(() => {});
   // nesedící nebo chybějící počet kterékoli tabulky obnovu zastaví a nic nezůstane
