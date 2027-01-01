@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/isbn.test.mjs && playwright test",
+    "test": "node --test tests/isbn.test.mjs tests/sql.test.mjs && playwright test",
     "test:isbn": "node --test tests/isbn.test.mjs",
+    "test:sql": "node --test tests/sql.test.mjs",
     "test:e2e": "playwright test",
     "serve": "node tests/serve.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17",
     "@playwright/test": "^1.66.1",
     "zxing-wasm": "^3.1.9"
   }

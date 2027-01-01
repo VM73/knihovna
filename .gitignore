@@ -21,3 +21,6 @@ __pycache__/
 node_modules/
 test-results/
 playwright-report/
+
+# Migrace s údaji členů
+sql/lokalni/
