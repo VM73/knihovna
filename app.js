@@ -10,7 +10,8 @@ let upravaMist = false;
 let F = null; // rozepsaný formulář knihy
 let P = null; // kniha hledaná na Knihovny.cz: { isbn, kamera, schvaleno, vydani, celkem, vyber, zprava, znovu }, u uložené knihy i { knihaId, dotaz }
 let navazatSken = false;
-let zalohaSoubor = null;
+let zalohaSoubor = null; // připravená záloha: { soubor, cas, knih, otisk }
+let zalohaUkazky = null, hnedZalohovat = false;
 
 /* ---------- Pomocné ---------- */
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -619,11 +620,35 @@ async function smazMisto(el) {
 
 /* ---------- Nastavení a záloha ---------- */
 function vNastaveni() {
-  podstranka('Nastavení', '#/', '<div class="karta vnitrek"><h2>Záloha</h2><p>Celý soupis včetně míst a místností v jednom souboru. Ulož ho mimo telefon, třeba do Souborů na iCloudu.</p>' +
+  podstranka('Nastavení', '#/', '<div class="karta vnitrek"><h2>Záloha</h2><p>Celý soupis včetně míst a místností v jednom souboru. Ulož ho mimo telefon, třeba do Souborů na iCloudu.</p><p id="posledni-zaloha">' + h(textPosledniZalohy()) + '</p>' +
     '<p class="err" id="zaloha-chyba" role="alert"></p><p id="zaloha-stav" role="status"></p><button class="tl hlavni" id="zaloha" data-akce="zalohuj">Stáhnout zálohu</button></div>' +
     '<div class="karta vnitrek"><h2>Žánry</h2><p>Přidat, přejmenovat, seřadit nebo smazat.</p><a class="tl" href="#/nastaveni/zanry">Upravit žánry</a></div>' +
     '<div class="karta vnitrek"><h2>Účet</h2><p>Přihlášen jako <span id="ucet">' + h(DEMO ? 'ukázka' : uzivatel && uzivatel.email) + '</span></p>' + (DEMO ? '' : '<button class="tl" data-akce="odhlasit">Odhlásit</button>') + '</div>' +
     '<p class="vedlejsi mensi" id="verze">verze ' + VERZE + (DEMO ? ', ukázka s vymyšlenými knihami' : '') + '</p>');
+  if (hnedZalohovat) { hnedZalohovat = false; zalohuj($('#zaloha')); }
+}
+// Poslední záloha z tohoto zařízení: { cas, knih, otisk, odlozeno }. Ukázka má s appkou společné úložiště, proto do něj nezapisuje.
+function posledniZaloha(z) {
+  if (DEMO) return z ? zalohaUkazky = z : zalohaUkazky;
+  return pamet('posledni-zaloha', z);
+}
+function textPosledniZalohy() {
+  const z = posledniZaloha();
+  return z ? 'Poslední záloha z tohoto zařízení: ' + datum(z.cas) + ', ' + K.knih(z.knih) + '.' : 'Z tohoto zařízení se ještě nezálohovalo.';
+}
+function pripominkaZalohy() { // na obrazovce Knihy
+  const z = posledniZaloha();
+  return !K.pripomenoutZalohu(z, Date.now(), S) ? '' : '<div class="karta vnitrek" id="pripominka"><p><strong>Je čas na zálohu.</strong> Poslední z tohoto zařízení je z ' + datum(z.cas) + ' a soupis se od té doby změnil.</p>' +
+    '<div class="tlacitka"><button class="tl hlavni" data-akce="zalohovatHned">Zálohovat</button><button class="tl" data-akce="odlozZalohu">Připomenout za týden</button></div></div>';
+}
+async function zalohovatHned() { if (await smimZavrit()) { hnedZalohovat = true; jdi('#/nastaveni'); } }
+function odlozZalohu() {
+  posledniZaloha(Object.assign({}, posledniZaloha(), { odlozeno: Date.now() + 7 * K.DEN }));
+  $('#pripominka').remove();
+}
+function zalohaPredana(z) {
+  posledniZaloha({ cas: z.cas, knih: z.knih, otisk: z.otisk });
+  if ($('#posledni-zaloha')) $('#posledni-zaloha').textContent = textPosledniZalohy();
 }
 // Záloha vždy čte čerstvá data ze serveru. Uložení je druhé klepnutí: iPhone dovolí nabídku sdílení jen hned po klepnutí.
 async function zalohuj(el) {
@@ -632,9 +657,10 @@ async function zalohuj(el) {
   let text = '', chyba = '', soubor = null;
   try {
     const cas = new Date(), z = K.zaloha(await Api.nacti(['mista', 'mistnosti', 'zanry', 'knihy']), VERZE, cas);
-    soubor = new File([JSON.stringify(z, null, 1)], 'knihovna-zaloha-' + K.den(cas) + '.json', { type: 'application/json' });
+    const f = new File([JSON.stringify(z, null, 1)], 'knihovna-zaloha-' + K.den(cas) + '.json', { type: 'application/json' });
+    soubor = { soubor: f, cas: cas.getTime(), knih: z.pocty.knihy, otisk: K.otiskSoupisu(z) };
     text = 'Záloha je připravená: ' + K.knih(z.pocty.knihy) + ', ' + K.pocet(z.pocty.mista, 'místo', 'místa', 'míst') + ', ' + K.pocet(z.pocty.mistnosti, 'místnost', 'místnosti', 'místností') + '.';
-    log('záloha ' + soubor.size + ' B, ' + z.pocty.knihy + ' knih');
+    log('záloha ' + f.size + ' B, ' + z.pocty.knihy + ' knih');
   } catch (e) { chyba = (e.code || jeVypadek(e) ? popisChyby(e) : e.message) + ' Záloha nevznikla.'; }
   if (!el.isConnected) return; // uživatel mezitím odešel
   zalohaSoubor = soubor; el.disabled = false;
@@ -642,9 +668,9 @@ async function zalohuj(el) {
   if (soubor) el.textContent = 'Uložit soubor';
 }
 async function ulozZalohu() {
-  const s = zalohaSoubor;
+  const z = zalohaSoubor, s = z.soubor;
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [s] })) {
-    try { await navigator.share({ files: [s] }); oznam('Záloha je předaná'); return; } catch (e) {
+    try { await navigator.share({ files: [s] }); zalohaPredana(z); oznam('Záloha je předaná'); return; } catch (e) {
       log('sdílení: ' + e.name);
       if (e.name === 'AbortError') return; // uživatel nabídku zavřel
     }
@@ -652,6 +678,7 @@ async function ulozZalohu() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(s); a.download = s.name; document.body.append(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  zalohaPredana(z); // dál už prohlížeč appce nic neřekne
   oznam('Záloha se stahuje');
 }
 
@@ -668,7 +695,7 @@ const AKCE = {
   upravRadek: upravRadek, radekOk: radekOk, volbaRadku: volbaRadku, pridejRadek: pridejRadek,
   smazKnihu: smazKnihu, nabidka: nabidka, vymazPole: vymazPole, presto: presto, aktualni: function () { if (F.radek) zavriUpravu(); else jdi('#/kniha/' + F.id); },
   pridejMisto: pridejMisto, pridejMistnost: pridejMistnost, prejmenuj: prejmenuj, smazMisto: smazMisto,
-  upravMista: function () { upravaMist = !upravaMist; render(); }, zalohuj: zalohuj,
+  upravMista: function () { upravaMist = !upravaMist; render(); }, zalohuj: zalohuj, zalohovatHned: zalohovatHned, odlozZalohu: odlozZalohu,
   pridejZanr: pridejZanr, upravZanr: upravZanr, posunZanr: posunZanr
 };
 document.addEventListener('click', function (e) {

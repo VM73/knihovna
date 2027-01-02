@@ -1,6 +1,6 @@
 // Ukládá jen soubory appky, nikdy data ze Supabase. Verzi zvyšuj spolu s VERZE v api.js.
 // Adresu vm73.github.io sdílí víc appek: mazat se smí jen cache s předponou knihovna-.
-const CACHE = 'knihovna-v9';
+const CACHE = 'knihovna-v10';
 const SHELL = ['./', 'app.css', 'vendor/supabase.js', 'vendor/barcode-detector.js', 'isbn.js', 'vypocty.js', 'demo.js', 'api.js', 'knihovny.js', 'skener.js', 'fotka.js', 'police.js', 'fotky.js', 'hrbety.js', 'pocitac.js', 'seznam.js', 'zanry.js', 'app.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png',
   'fonts/eb-garamond-latin-600-normal.woff2', 'fonts/eb-garamond-latin-ext-600-normal.woff2',

@@ -43,7 +43,7 @@ function vKnihy() {
   if (!S.knihy.length) return hlavni('Knihy', '<div class="karta prazdno"><h2>Zatím tu nejsou knihy</h2><a class="tl hlavni" href="#/pridat">Přidat knihu</a></div>');
   if (SIROKY.matches) return vPocitac();
   const psal = document.activeElement && document.activeElement.id === 'hledat';
-  hlavni('Knihy', '<div class="hledani"><input type="search" id="hledat" aria-label="Hledat název, autora, ISBN nebo číslo" placeholder="Název, autor, ISBN, číslo" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="' + h(L.q) + '">' +
+  hlavni('Knihy', pripominkaZalohy() + '<div class="hledani"><input type="search" id="hledat" aria-label="Hledat název, autora, ISBN nebo číslo" placeholder="Název, autor, ISBN, číslo" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="' + h(L.q) + '">' +
     '<a class="tl" href="#/filtr" id="filtr"></a></div><div id="filtry"></div>' +
     '<div><div class="nad-seznamem"><p id="nalezeno" role="status"></p><div class="pohledy" role="group" aria-label="Zobrazení knih"><button data-akce="pohled" data-pohled="police">Police</button><button data-akce="pohled" data-pohled="seznam">Seznam</button></div></div>' +
     '<div class="nad-seznamem"><p class="vedlejsi mensi" id="poradi">Řazeno podle názvu, ne jako na polici.</p><select id="razeni" aria-label="Řazení">' + volby(Object.entries(RAZENI), razeni()) + '</select><button class="text" data-akce="rezimVyberu" id="rezim"></button></div></div>' +

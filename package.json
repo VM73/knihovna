@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "npm run test:node && npm run test:chrome && npm run test:edge && npm run test:rychlost && npm run test:iphone",
-    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/knihovny.test.mjs tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs tests/klient.test.mjs",
+    "test:node": "node --test tests/isbn.test.mjs tests/vypocty.test.mjs tests/knihovny.test.mjs tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs tests/klient.test.mjs tests/zaloha.test.mjs",
+    "over-zalohu": "node scripts/over_zalohu.mjs",
     "test:isbn": "node --test tests/isbn.test.mjs",
     "test:sql": "node --test tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs tests/klient.test.mjs",
     "serve": "node tests/serve.mjs",

@@ -16,7 +16,7 @@ SIROKY.addEventListener('change', function () { // rozepsanou úpravu změna vel
 /* ---------- Kostra ---------- */
 function vPocitac() {
   G = novyFiltr(celyFiltr());
-  hlavni('Knihy', '<div id="pc"><nav id="pc-mista" aria-label="Místa"></nav><section id="pc-stred"><div><h2 id="pc-nadpis"></h2><p class="vedlejsi mensi">Hřbety jsou řazené podle názvu, ne jako na polici.</p></div><form id="pc-filtry" autocomplete="off"></form><div id="police" tabindex="0" role="group" aria-label="Police"></div>' +
+  hlavni('Knihy', '<div id="pc"><nav id="pc-mista" aria-label="Místa"></nav><section id="pc-stred">' + pripominkaZalohy() + '<div><h2 id="pc-nadpis"></h2><p class="vedlejsi mensi">Hřbety jsou řazené podle názvu, ne jako na polici.</p></div><form id="pc-filtry" autocomplete="off"></form><div id="police" tabindex="0" role="group" aria-label="Police"></div>' +
     '<div class="nad-tabulkou"><p role="status" id="vybrano"></p><button class="text" data-akce="zrusVyber" id="zrus-vyber">Zrušit výběr</button><button class="tl" data-akce="presunVybrane" id="hromadne">Hromadně změnit</button></div>' +
     '<table id="tabulka"><colgroup><col style="width:44px"><col style="width:23%"><col style="width:15%"><col style="width:12.5%"><col><col style="width:12.5%"><col style="width:72px"></colgroup><thead><tr></tr></thead><tbody id="seznam"></tbody></table><div id="nic"></div></section><aside id="pc-detail" aria-label="Detail knihy"></aside></div>');
   $('.zahlavi').insertAdjacentHTML('beforeend', '<input type="search" id="hledat" aria-label="Hledat název, autora, ISBN nebo číslo" placeholder="Název, autor, ISBN nebo číslo  ( / )" autocomplete="off" spellcheck="false" value="' + h(L.q) + '">');

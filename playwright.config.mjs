@@ -8,7 +8,7 @@ const chrome = { browserName: 'chromium', channel: 'chrome', ...zakaz };
 const bezPrihlaseni = /prihlaseni\.spec/;
 const pocitac = /(pocitac|fotky|rychlost)\.spec/; // rozložení od 1024 px; ostatní testy čekají telefonní, proto jdou nejvýš do 1023 px
 const sirka = (w) => ({ name: 'w' + w, testIgnore: [bezPrihlaseni, pocitac], use: { ...chrome, viewport: { width: w, height: 800 } } });
-const pc = (w, edge) => ({ name: (edge ? 'edge' : 'pc') + w, testMatch: w === 1280 ? /(pocitac|fotky|prihlaseni)\.spec\.mjs/ : /(pocitac|fotky)\.spec\.mjs/, use: { browserName: 'chromium', channel: edge ? 'msedge' : 'chrome', ...zakaz, viewport: { width: w, height: 800 } } });
+const pc = (w, edge) => ({ name: (edge ? 'edge' : 'pc') + w, testMatch: w === 1280 ? /(pocitac|fotky|prihlaseni|zaloha)\.spec\.mjs/ : /(pocitac|fotky)\.spec\.mjs/, use: { browserName: 'chromium', channel: edge ? 'msedge' : 'chrome', ...zakaz, viewport: { width: w, height: 800 } } });
 // Rychlost jen samostatně: npm run test:rychlost
 const rychlost = (w, edge) => ({ ...pc(w, edge), name: 'rychlost-' + (edge ? 'edge' : 'chrome') + w, testMatch: /rychlost\.spec\.mjs/ });
 export default defineConfig({

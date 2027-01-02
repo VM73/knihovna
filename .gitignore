@@ -15,6 +15,10 @@ ZADANI.md
 .env.*
 !.env.example
 
+# Zálohy soupisu, i s příponami kopií: „knihovna-zaloha-2027-01-02 (1).json“
+knihovna-zaloha*.json
+knihovna-zaloha*.json.*
+
 # Nástroje
 .venv/
 __pycache__/

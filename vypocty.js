@@ -154,6 +154,20 @@
       mista: data.mista, mistnosti: data.mistnosti, zanry: data.zanry,
       knihy: data.knihy.slice().sort(function (a, b) { return a.cislo - b.cislo; }) };
   }
+  // Otisk obsahu zálohy: pozná změnu soupisu, názvy z něj vyčíst nejdou. U knih stačí id a upraveno, ostatní tabulky upraveno nemají.
+  function otiskSoupisu(data) {
+    const radky = data.knihy.map(function (k) { return k.id + k.upraveno; });
+    ['mista', 'mistnosti', 'zanry'].forEach(function (t) { data[t].forEach(function (x) { radky.push(JSON.stringify([t, x.id, x.misto_id, x.nazev, x.poradi])); }); });
+    const s = radky.sort().join('\n');
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  // z = poslední záloha z tohoto zařízení { cas, knih, otisk, odlozeno }, časy v milisekundách
+  const DEN = 86400000;
+  function pripomenoutZalohu(z, ted, data) {
+    return !!z && ted - z.cas > 30 * DEN && !(ted < z.odlozeno) && otiskSoupisu(data) !== z.otisk;
+  }
   // Začátek dnešního dne v Praze, stejně jako ho počítá databáze u stropu čtení
   function pulnoc(ted) {
     const posun = function (t) {
@@ -166,5 +180,5 @@
   function den(cas) { // RRRR-MM-DD podle hodin zařízení
     return cas.getFullYear() + '-' + String(cas.getMonth() + 1).padStart(2, '0') + '-' + String(cas.getDate()).padStart(2, '0');
   }
-  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, prijmeni, seradPodle, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den, pulnoc };
+  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, prijmeni, seradPodle, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, otiskSoupisu, pripomenoutZalohu, DEN, den, pulnoc };
 })(globalThis);
