@@ -1,5 +1,5 @@
 /* Diagnostika, přihlášení a data. Publishable klíč je veřejný, data chrání RLS (sql/001_init.sql). */
-const VERZE = 8; // zvyšuj spolu s CACHE v sw.js
+const VERZE = 9; // zvyšuj spolu s CACHE v sw.js
 const Q = new URLSearchParams(location.search);
 const DEBUG = Q.get('debug') === '1';
 const DEMO = Q.get('demo') === '1'; // ?demo=1 = vymyšlené knihy jen v paměti, bez Supabase
@@ -172,6 +172,8 @@ const ApiSupabase = {
   skeny: async function () {
     try { return await nactiVse('skeny'); } catch (e) { if (e.code === 'PGRST205' || e.code === '42P01') return null; throw e; }
   },
+  // Kolik čtení fotek dnes proběhlo za celou rodinu, i nepovedených (databáze je do stropu počítá stejně)
+  ctenoDnes: async function (odKdy) { return (await dotaz('select spotreba_ai', db.from('spotreba_ai').select('id', { count: 'exact' }).gte('cas', odKdy.toISOString()).limit(1))).count; },
   // Pošle fotku jednou a vrátí odpověď Edge Function { stav, duvod, sken }. Chyba = spojení se přerušilo a výsledek není známý.
   cti: async function (foto, udaje) {
     const s = (await sb.auth.getSession()).data.session;

@@ -215,6 +215,7 @@ dialog::backdrop { background: rgba(20, 10, 4, .55); }
 @media (min-width: 560px) { .tlacitka.siroka { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
 
 /* ---------- Počítač, od 1024 px. Pod touhle šířkou se nesmí nic změnit. ---------- */
+.vedle-fotky { display: contents; }
 .jen-pocitac { display: none; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) { #karta-skener { display: none; } .jen-pocitac { display: block; } }
 @media (min-width: 1024px) {
@@ -256,7 +257,7 @@ dialog::backdrop { background: rgba(20, 10, 4, .55); }
   #tabulka th { position: sticky; top: 0; z-index: 1; padding: 0; background: var(--pozadi); text-align: left; font-weight: 400; box-shadow: inset 0 -1px var(--linka); }
   #tabulka th button { width: 100%; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--vedlejsi); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
   #tabulka th[aria-sort] button { color: var(--text); font-weight: 700; }
-  #tabulka td { padding: 0 8px; border-bottom: 1px solid var(--linka); overflow-wrap: anywhere; }
+  #tabulka td { padding: 0 6px 0 8px; font-size: 16px; border-bottom: 1px solid var(--linka); overflow-wrap: anywhere; }
   #tabulka td:first-child, #tabulka td:last-child { padding: 0; }
   #tabulka tbody tr { scroll-margin: 52px 0 12px; cursor: pointer; }
   #tabulka tbody tr:hover { background: var(--karta); }
@@ -279,6 +280,22 @@ dialog::backdrop { background: rgba(20, 10, 4, .55); }
   #pc-detail .zavrit { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--odkaz); cursor: pointer; }
   #pc-detail dl div { grid-template-columns: 92px minmax(0, 1fr); padding: 8px 12px; }
   #pc-detail #nazev { font-size: 25px; }
+  #tabulka td.umisteni { line-height: 1.35; }
+  #tabulka td.umisteni div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pousti .pretazeni { outline: 3px dashed var(--odkaz); outline-offset: -3px; }
+  main:has(#fotky), .zahlavi:has(+ main #fotky) > div { max-width: 1120px; }
+  #fotky { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  #fotky:empty { display: none; }
+  .fotka { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+  .fotka img { display: block; width: 100%; height: 170px; object-fit: contain; background: #24150D; }
+  .fotka > div { display: grid; align-content: start; gap: 10px; padding: 12px 14px 14px; }
+  .fotka .jmeno { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .fotka.cte { outline: 3px solid var(--odkaz); outline-offset: -1px; }
+  .zamceno { opacity: .6; pointer-events: none; }
+  main:has(#nahled:not([hidden])), .zahlavi:has(+ main #nahled:not([hidden])) > div { max-width: 1680px; }
+  #frm:has(> #nahled:not([hidden])) { grid-template-columns: minmax(0, 3fr) minmax(400px, 2fr); gap: 20px; align-items: start; }
+  #frm > #nahled { position: sticky; top: 16px; height: calc(100dvh - 32px); }
+  .vedle-fotky { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 @media (min-width: 1280px) {
   #pc { grid-template-columns: 220px minmax(0, 1fr) 320px; }

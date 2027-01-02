@@ -22,7 +22,7 @@ function stavSkenu(s) { return s.stav === 'cte' && Date.now() - new Date(s.rezer
 function vstupFotky(text, trida) { return '<label class="tl foto ' + (trida || '') + '">' + text + '<input type="file" accept="image/jpeg,image/png" data-foto aria-label="' + text + '"></label>'; }
 function kartaPolice() { // první na obrazovce Přidat; výběr umístění v ní platí i pro skener a ISBN
   const otevrene = S.skeny.filter(function (s) { return !['ulozeno', 'zruseno'].includes(s.stav); }).sort(function (a, b) { return a.vytvoreno < b.vytvoreno ? 1 : -1; });
-  return '<div class="karta vnitrek"><h2>Fotka police</h2><p>Vyfoť jednu polici zblízka a zepředu, ať jdou přečíst hřbety.</p>' + umisteniSbalene(vychoziUmisteni(), true) + bezMistnosti(vychoziUmisteni()) + vstupFotky('Vyfotit polici', 'hlavni') + '</div>' +
+  return (SIROKY.matches ? kartaFotek() : '<div class="karta vnitrek"><h2>Fotka police</h2><p>Vyfoť jednu polici zblízka a zepředu, ať jdou přečíst hřbety.</p>' + umisteniSbalene(vychoziUmisteni(), true) + bezMistnosti(vychoziUmisteni()) + vstupFotky('Vyfotit polici', 'hlavni') + '</div>') +
     (otevrene.length ? '<div class="karta" id="rozpracovane"><h2 class="nadpis-karty">Rozpracované police</h2>' + otevrene.map(function (s) {
       const stav = stavSkenu(s);
       return '<a class="kniha" href="#/police/' + h(s.id) + '"><p>' + h(umisteni(s) || 'Bez umístění') + '</p><p class="vedlejsi mensi">' + (stav === 'kontrola' ? K.knih(s.knihy.length) + ' ke kontrole' : stav === 'cte' ? 'Čte se' : 'Čtení se nepovedlo') + ', ' + datum(s.vytvoreno) + '</p></a>';
@@ -39,6 +39,7 @@ document.addEventListener('change', function (e) {
   if (!e.target.matches('input[data-foto]') || !e.target.files[0]) return;
   const soubor = e.target.files[0], u = umisteniZFormulare();
   e.target.value = ''; // stejný soubor jde vybrat znovu
+  if (SIROKY.matches) return pridejFotky([soubor], u); // na počítači se před odesláním vždy potvrzuje cena
   zapamatujUmisteni(u);
   vyfoceno(soubor, u);
 });
@@ -55,7 +56,7 @@ function vCteni() {
     (c.bezi ? '' : '<a class="tl" href="#/pridat">Zpět na přidání</a>'));
 }
 async function vyfoceno(soubor, u) {
-  if (C && C.bezi) return oznam('Ještě čtu předchozí fotku');
+  if (C && C.bezi || R.bezi) return oznam('Ještě čtu předchozí fotku');
   if (C && C.nahled) URL.revokeObjectURL(C.nahled);
   const c = C = { bezi: true, text: 'Připravuji fotku…', chyba: '', akce: null, umisteni: u, foto: null, otisk: null, puvodni: null, nahled: null };
   jdi('#/pridat/police');
@@ -71,24 +72,31 @@ async function vyfoceno(soubor, u) {
   } catch (e) { c.bezi = false; c.chyba = e.message; return ukazCteni(c); }
   await posliFotku(c, false);
 }
-async function posliFotku(c, znovu) {
-  c.bezi = true; c.chyba = ''; c.akce = null; c.text = 'Čtu knihy z fotky. Obvykle to trvá do 15 sekund.';
-  ukazCteni(c);
+// Jedno odeslání. Vrátí { hotovo: sken }, nebo { chyba, akce, limit }: akce.znovu = další pokus je nové placené čtení
+async function odesliFotku(foto, udaje) {
   let o;
-  try { o = await Api.cti(c.foto, Object.assign({ otisk_puvodni: c.puvodni, znovu: znovu }, c.umisteni)); } catch (e) {
+  try { o = await Api.cti(foto, udaje); } catch (e) {
     log('čtení: ' + e.name + ' ' + e.message);
     o = { stav: 'preruseno' };
   }
-  if (C !== c) return; // odhlášení
+  if (!S.skeny) return {}; // mezitím odhlášen
   log('čtení: ' + o.stav + ' ' + (o.duvod || ''));
   if (o.sken) nahrad('skeny', o.sken);
-  if (o.stav === 'hotovo') return precteno(c, o.sken);
-  c.bezi = false;
-  if (o.stav === 'limit') c.chyba = 'Dnešní limit ' + o.strop + ' čtení je vyčerpaný. Zkus to zítra.';
-  else if (o.stav === 'bezi') { c.chyba = 'Tahle fotka se ještě čte.'; c.akce = { popis: 'Podívat se znovu' }; }
-  else if (o.stav === 'selhalo') { c.chyba = 'Čtení téhle fotky se předtím nepovedlo.'; c.akce = { popis: 'Přečíst znovu', znovu: true }; }
-  else if (o.stav === 'preruseno') { c.chyba = 'Spojení se přerušilo. Čtení ale mohlo doběhnout, hotové se podruhé neplatí.'; c.akce = { popis: 'Zkusit znovu' }; }
-  else { const d = DUVODY[o.duvod] || ['Čtení se nepovedlo.']; c.chyba = d[0]; c.akce = { popis: 'Zkusit znovu', znovu: !!d[1] }; }
+  if (o.stav === 'hotovo') return { hotovo: o.sken };
+  if (o.stav === 'limit') return { limit: true, chyba: 'Dnešní limit ' + o.strop + ' čtení je vyčerpaný. Zkus to zítra.', akce: null };
+  if (o.stav === 'bezi') return { chyba: 'Tahle fotka se ještě čte.', akce: { popis: 'Podívat se znovu' } };
+  if (o.stav === 'selhalo') return { chyba: 'Čtení téhle fotky se předtím nepovedlo.', akce: { popis: 'Přečíst znovu', znovu: true } };
+  if (o.stav === 'preruseno') return { chyba: 'Spojení se přerušilo. Čtení ale mohlo doběhnout, hotové se podruhé neplatí.', akce: { popis: 'Zkusit znovu' } };
+  const d = DUVODY[o.duvod] || ['Čtení se nepovedlo.'];
+  return { chyba: d[0], akce: { popis: 'Zkusit znovu', znovu: !!d[1] } };
+}
+async function posliFotku(c, znovu) {
+  c.bezi = true; c.chyba = ''; c.akce = null; c.text = 'Čtu knihy z fotky. Obvykle to trvá do 15 sekund.';
+  ukazCteni(c);
+  const v = await odesliFotku(c.foto, Object.assign({ otisk_puvodni: c.puvodni, znovu: znovu }, c.umisteni));
+  if (C !== c) return; // odhlášení
+  if (v.hotovo) return precteno(c, v.hotovo);
+  Object.assign(c, { bezi: false, chyba: v.chyba, akce: v.akce });
   if (naCteni()) vCteni(); else oznam('Čtení police se nepovedlo');
 }
 function precteno(c, s) { // nový i dřív přečtený seznam
@@ -101,7 +109,7 @@ function precteno(c, s) { // nový i dřív přečtený seznam
   c.akce = s.stav === 'ulozeno' ? null : { popis: 'Otevřít seznam', akce: 'otevriZahozeny', id: s.id };
   ukazCteni(c);
 }
-function ctiZnovu() { return posliFotku(C, !!C.akce.znovu); }
+function ctiZnovu() { if (R.bezi) return oznam('Ještě čtu předchozí fotku'); return posliFotku(C, !!C.akce.znovu); }
 async function otevriZahozeny(el) {
   const id = el.dataset.id || C.akce.id, s = podleId('skeny', id);
   el.disabled = true;
@@ -123,11 +131,11 @@ function vPolice(id) {
   }
   const z = Z, dofotit = s.upozorneni.map(function (u) { return UPOZORNENI[u]; }).filter(Boolean);
   if (s.necitelnych) dofotit.unshift(K.pocet(s.necitelnych, 'kniha z této řady nejde', 'knihy z této řady nejdou', 'knih z této řady nejde') + ' přečíst. Doplň ' + (s.necitelnych === 1 ? 'ji' : 'je') + ' ručně.');
-  podstranka('Kontrola police', '#/pridat', '<form id="frm" novalidate><div class="nahled" id="nahled" hidden><img alt="Vyfocená police" data-akce="zvetsi"></div>' + umisteniSbalene(z.umisteni) + bezMistnosti(z.umisteni) +
+  podstranka('Kontrola police', '#/pridat', '<form id="frm" novalidate><div class="nahled" id="nahled" hidden><img alt="Vyfocená police" data-akce="zvetsi"></div><div class="vedle-fotky">' + umisteniSbalene(z.umisteni) + bezMistnosti(z.umisteni) +
     (dofotit.length ? '<div class="karta vnitrek nejiste" id="upozorneni">' + dofotit.map(function (t) { return '<p>' + h(t) + '</p>'; }).join('') + '</div>' : '') +
     '<div id="radky"></div><button type="button" class="tl" data-akce="pridejRadek">Doplnit knihu</button>' + vstupFotky('Dofotit další část police') +
     '<button type="button" class="tl pozor" data-akce="zahodPolici" data-id="' + h(id) + '">Zahodit seznam</button>' +
-    '<div class="lista"><p class="err" id="chyba" role="alert"></p><button class="tl hlavni" id="ulozit"></button></div></form>');
+    '<div class="lista"><p class="err" id="chyba" role="alert"></p><button class="tl hlavni" id="ulozit"></button></div></div></form>');
   nabidky(); ukazRadky(); ukazNahled(z, s.otisk);
   const frm = $('#frm');
   frm.addEventListener('input', zmenaUmisteni);
@@ -158,7 +166,7 @@ async function obnovPolici(el) {
 }
 async function prectiZnovu(el) {
   const s = podleId('skeny', el.dataset.id), b = await Fotka.nacti(s.otisk);
-  if (C && C.bezi) return oznam('Ještě čtu předchozí fotku');
+  if (C && C.bezi || R.bezi) return oznam('Ještě čtu předchozí fotku');
   const c = C = { umisteni: s, foto: b, otisk: s.otisk, puvodni: s.otisk_puvodni, nahled: URL.createObjectURL(b) };
   jdi('#/pridat/police');
   return posliFotku(c, true);

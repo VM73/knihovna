@@ -105,7 +105,7 @@ document.addEventListener('visibilitychange', async function () {
 });
 
 function poOdhlaseni() {
-  Knihovny.zapomen(); Fotka.zapomen(); C = Z = null; zapomenSeznam();
+  Knihovny.zapomen(); Fotka.zapomen(); C = Z = null; zapomenFotky(); zapomenSeznam();
   S = prazdnaData(); F = null; zalohaSoubor = null; upravaMist = false; stavAppky = 'prihlaseni';
   zavriDialogy();
   history.replaceState(null, '', '#/');
@@ -139,7 +139,7 @@ function jednoducha(obsah) { app.innerHTML = '<header class="zahlavi"><div class
 const TRASY = [
   [/^#\/$/, vKnihy], [/^#\/filtr$/, vFiltr], [/^#\/presun$/, vPresun], [/^#\/pridat$/, vSken], [/^#\/pridat\/rucne$/, function () { vFormular(null); }],
   [/^#\/pridat\/vydani$/, vVydani], [/^#\/pridat\/kniha$/, function () { if (P) vFormular(null, false, P); else jdi('#/pridat'); }], [/^#\/prodej$/, vProdej], [/^#\/mista$/, vMista], [/^#\/nastaveni$/, vNastaveni], [/^#\/nastaveni\/zanry$/, vZanry],
-  [/^#\/pridat\/police$/, vCteni], [/^#\/police\/([^/]+)$/, vPolice], [/^#\/kniha\/([^/]+)\/vydani$/, function (id) { if (P && P.knihaId === id) vVydani(); else jdi('#/kniha/' + id); }],
+  [/^#\/pridat\/police$/, vCteni], [/^#\/pridat\/fotky$/, vFotky], [/^#\/police\/([^/]+)$/, vPolice], [/^#\/kniha\/([^/]+)\/vydani$/, function (id) { if (P && P.knihaId === id) vVydani(); else jdi('#/kniha/' + id); }],
   [/^#\/kniha\/([^/]+)$/, vDetail], [/^#\/kniha\/([^/]+)\/uprava$/, function (id) { vFormular(id, false, P && P.knihaId === id ? P : null); }], [/^#\/kniha\/([^/]+)\/presun$/, function (id) { vFormular(id, true); }]
 ];
 function render() {
@@ -664,6 +664,7 @@ const AKCE = {
   vyberMisto: vyberMisto, zrusFiltryPc: zrusFiltryPc, seradTabulku: seradTabulku, otevriKnihu: function (el) { vyberKnihu(el.dataset.id, true); }, zavriDetail: zavriDetail, upravRadekTabulky: upravRadekTabulky, zrusUpravu: zrusUpravu, pridejHledane: pridejHledane,
   skenuj: skenuj, vyberVydani: vyberVydani, hledejZnovu: hledejZnovu, najdiUdaje: najdiUdaje,
   ctiZnovu: ctiZnovu, otevriZahozeny: otevriZahozeny, obnovPolici: obnovPolici, prectiZnovu: prectiZnovu, zahodPolici: zahodPolici, zvetsi: zvetsi,
+  prectiFotky: prectiFotky, zastavFotky: zastavFotky, vyradFotku: vyradFotku, zjistiZbyva: function () { zjistiZbyva(R); },
   upravRadek: upravRadek, radekOk: radekOk, volbaRadku: volbaRadku, pridejRadek: pridejRadek,
   smazKnihu: smazKnihu, nabidka: nabidka, vymazPole: vymazPole, presto: presto, aktualni: function () { if (F.radek) zavriUpravu(); else jdi('#/kniha/' + F.id); },
   pridejMisto: pridejMisto, pridejMistnost: pridejMistnost, prejmenuj: prejmenuj, smazMisto: smazMisto,

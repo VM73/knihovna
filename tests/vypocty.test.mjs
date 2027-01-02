@@ -175,3 +175,9 @@ test('seradPodle: oba směry, prázdné vždy na konci, česká abeceda', () => 
   assert.deepEqual(jdi(false), ['Čáp', 'Cesta', 'Dům', 'Chata']);
   assert.deepEqual(jdi(true), ['Cesta', 'Čáp', 'Dům', 'Chata']);
 });
+test('půlnoc v Praze: zima, léto, den změny času i těsně kolem půlnoci', () => {
+  const p = (t) => globalThis.K.pulnoc(new Date(t)).toISOString();
+  assert.equal(p('2027-01-02T10:00:00Z'), '2027-01-01T23:00:00.000Z'); assert.equal(p('2027-07-02T10:00:00Z'), '2027-07-01T22:00:00.000Z');
+  assert.equal(p('2027-01-02T22:59:59.900Z'), '2027-01-01T23:00:00.000Z'); assert.equal(p('2027-01-02T23:00:00Z'), '2027-01-02T23:00:00.000Z');
+  assert.equal(p('2027-03-28T12:00:00Z'), '2027-03-27T23:00:00.000Z'); assert.equal(p('2027-10-31T12:00:00Z'), '2027-10-30T22:00:00.000Z');
+});

@@ -154,8 +154,17 @@
       mista: data.mista, mistnosti: data.mistnosti, zanry: data.zanry,
       knihy: data.knihy.slice().sort(function (a, b) { return a.cislo - b.cislo; }) };
   }
+  // Začátek dnešního dne v Praze, stejně jako ho počítá databáze u stropu čtení
+  function pulnoc(ted) {
+    const posun = function (t) {
+      const c = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Prague', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(t).map(function (x) { return [x.type, Number(x.value)]; }));
+      return { den: Date.UTC(c.year, c.month - 1, c.day), rozdil: Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second) - Math.floor(t / 1000) * 1000 };
+    };
+    const d = posun(ted.getTime());
+    return new Date(d.den - posun(d.den - d.rozdil).rozdil); // v den změny času je posun o půlnoci jiný než teď
+  }
   function den(cas) { // RRRR-MM-DD podle hodin zařízení
     return cas.getFullYear() + '-' + String(cas.getMonth() + 1).padStart(2, '0') + '-' + String(cas.getDate()).padStart(2, '0');
   }
-  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, prijmeni, seradPodle, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
+  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, prijmeni, seradPodle, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den, pulnoc };
 })(globalThis);

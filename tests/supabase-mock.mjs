@@ -43,7 +43,7 @@ export function sken(misto_id, knihy, x = {}) {
 export async function mockSupabase(page, { pristup = true, skeny = true, server } = {}) {
   const store = server?.store || {
     clenove: [{ user_id: UID, jmeno: 'Tester', vytvoreno: cas() }, { user_id: UID2, jmeno: 'Druhý člen', vytvoreno: cas() }],
-    mista: [], mistnosti: [], knihy: [], ...(skeny ? { skeny: [] } : {}), // bez skeny = před migrací 002
+    mista: [], mistnosti: [], knihy: [], ...(skeny ? { skeny: [], spotreba_ai: [] } : {}), // bez skeny = před migrací 002
     zanry: ['Román', 'Detektivka', 'Ostatní'].map((nazev, i) => ({ id: randomUUID(), nazev, poradi: i + 1 }))
   };
   // auth.selhani: logout / user / token -> HTTP status, 'sit' nebo Promise (odpověď až po splnění); neplatna: error_code pro JWT
@@ -69,7 +69,7 @@ export async function mockSupabase(page, { pristup = true, skeny = true, server 
       const otisk = foto ? createHash('sha256').update(foto).digest('hex') : await page.evaluate(() => new Promise((h) => { const r = indexedDB.open('knihovna-fotky'); r.onsuccess = () => {
         const q = r.result.transaction('fotky').objectStore('fotky').getAll(); q.onsuccess = () => { r.result.close(); h(q.result.sort((a, b) => b.cas - a.cas)[0].otisk); }; }; }));
       const s = () => { const x = sken(v.udaje.misto_id || store.mista[0].id, fce.seznam, { otisk, otisk_puvodni: v.udaje.otisk_puvodni || null,
-        mistnost_id: v.udaje.mistnost_id || null, regal: v.udaje.regal || null, police: v.udaje.police || null, necitelnych: fce.necitelnych, upozorneni: fce.upozorneni }); store.skeny.push(x); return x; };
+        mistnost_id: v.udaje.mistnost_id || null, regal: v.udaje.regal || null, police: v.udaje.police || null, necitelnych: fce.necitelnych, upozorneni: fce.upozorneni }); store.skeny.push(x); store.spotreba_ai?.push({ id: randomUUID(), cas: cas() }); return x; };
       const o = fce.odpoved ? await fce.odpoved(v, s) : { telo: { stav: 'hotovo', sken: s(), nove: true } };
       return o === 'sit' ? route.abort('connectionreset') : json(o.status || 200, o.telo);
     }
@@ -122,12 +122,14 @@ export async function mockSupabase(page, { pristup = true, skeny = true, server 
       return hotovo(200, { stav: 'ulozeno' });
     }
     if (!store[t]) return json(404, { code: 'PGRST205', message: 'neznámá tabulka ' + t });
+    if (t === 'spotreba_ai' && m !== 'GET') return chyba(403, '42501', 'permission denied for table spotreba_ai');
     if (t === 'clenove' && m !== 'GET') return chyba(403, '42501', 'permission denied for table clenove');
 
     const filtry = [...url.searchParams].filter(([, v]) => v.startsWith('eq.')).map(([k, v]) => [k, v.slice(3)]);
+    const odKdy = [...url.searchParams].filter(([, v]) => v.startsWith('gte.')).map(([k, v]) => [k, Date.parse(v.slice(4))]);
     const seznamy = [...url.searchParams].filter(([, v]) => v.startsWith('in.(')).map(([k, v]) => [k, v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, ''))]);
     const nebo = url.searchParams.get('or') && [...url.searchParams.get('or').matchAll(/and\(id\.eq\.([^,]+),upraveno\.eq\."([^"]+)"\)/g)].map((x) => x[1] + x[2]);
-    const vyhovuje = (r) => (!nebo || nebo.includes(r.id + r.upraveno)) && filtry.every(([k, v]) => String(r[k]) === v) && seznamy.every(([k, v]) => v.includes(String(r[k])));
+    const vyhovuje = (r) => (!nebo || nebo.includes(r.id + r.upraveno)) && filtry.every(([k, v]) => String(r[k]) === v) && odKdy.every(([k, v]) => Date.parse(r[k]) >= v) && seznamy.every(([k, v]) => v.includes(String(r[k])));
     if (m === 'GET') {
       const radky = pristup ? store[t].filter(vyhovuje) : [];
       const razeni = (url.searchParams.get('order') || '').split('.')[0];

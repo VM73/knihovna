@@ -55,6 +55,7 @@ const ApiDemo = (function () {
       return i >= 0;
     },
     skeny: async function () { return kopie(D.skeny); },
+    ctenoDnes: async function () { return D.skeny.length; },
     cti: async function (foto, udaje) { // vymyšlený seznam, fotka nikam neodejde
       await new Promise(function (r) { setTimeout(r, 1200); });
       const o = await Fotka.otisk(foto), uz = D.skeny.find(function (x) { return x.otisk === o; });

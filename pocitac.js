@@ -18,7 +18,7 @@ function vPocitac() {
   G = novyFiltr(celyFiltr());
   hlavni('Knihy', '<div id="pc"><nav id="pc-mista" aria-label="Místa"></nav><section id="pc-stred"><div><h2 id="pc-nadpis"></h2><p class="vedlejsi mensi">Hřbety jsou řazené podle názvu, ne jako na polici.</p></div><form id="pc-filtry" autocomplete="off"></form><div id="police" tabindex="0" role="group" aria-label="Police"></div>' +
     '<div class="nad-tabulkou"><p role="status" id="vybrano"></p><button class="text" data-akce="zrusVyber" id="zrus-vyber">Zrušit výběr</button><button class="tl" data-akce="presunVybrane" id="hromadne">Hromadně změnit</button></div>' +
-    '<table id="tabulka"><colgroup><col style="width:44px"><col style="width:25%"><col style="width:16%"><col style="width:13%"><col><col style="width:13%"><col style="width:72px"></colgroup><thead><tr></tr></thead><tbody id="seznam"></tbody></table><div id="nic"></div></section><aside id="pc-detail" aria-label="Detail knihy"></aside></div>');
+    '<table id="tabulka"><colgroup><col style="width:44px"><col style="width:23%"><col style="width:15%"><col style="width:12.5%"><col><col style="width:12.5%"><col style="width:72px"></colgroup><thead><tr></tr></thead><tbody id="seznam"></tbody></table><div id="nic"></div></section><aside id="pc-detail" aria-label="Detail knihy"></aside></div>');
   $('.zahlavi').insertAdjacentHTML('beforeend', '<input type="search" id="hledat" aria-label="Hledat název, autora, ISBN nebo číslo" placeholder="Název, autor, ISBN nebo číslo  ( / )" autocomplete="off" spellcheck="false" value="' + h(L.q) + '">');
   const hledat = $('#hledat'), telo = $('#seznam'), filtry = $('#pc-filtry');
   hledat.addEventListener('input', function () { L.q = hledat.value; ukazPc(); });
@@ -102,7 +102,7 @@ function seradTabulku(el) {
   ukazPc(); $('[data-sloupec=' + s + ']').focus({ preventScroll: true });
 }
 function ukazTabulku(knihy) {
-  const r = razeniTabulky(), poradi = function (k) { return String(Object.keys(PRODEJ).indexOf(k.prodejni_stav) + 1); };
+  const r = razeniTabulky(), v = vyber(), poradi = function (k) { return String(Object.keys(PRODEJ).indexOf(k.prodejni_stav) + 1); };
   const hodnota = { nazev: function (k) { return k.nazev; }, autor: function (k) { return K.prijmeni(k.autor); }, zanr: nazevZanru, umisteni: umisteni, prodej: poradi }[r.sloupec];
   const serazene = K.seradPodle(knihy, hodnota, r.dolu), telo = $('#seznam'), uprava = F && F.radek && telo.querySelector('.uprava'), fokus = uprava && uprava.contains(document.activeElement) && document.activeElement;
   zobrazene = serazene.map(function (k) { return k.id; });
@@ -114,7 +114,7 @@ function ukazTabulku(knihy) {
   telo.innerHTML = serazene.map(function (k) {
     const bunka = function (x) { return '<td>' + h(x) + '</td>'; };
     return '<tr data-id="' + h(k.id) + '"' + (k.id === vytazena ? ' aria-current="true"' : '') + (V && V.has(k.id) ? ' class="vybrany"' : '') + '><td><label class="zas"><input type="checkbox" value="' + h(k.id) + '" aria-label="Vybrat ' + h(k.nazev) + '"' + (V && V.has(k.id) ? ' checked' : '') + '></label></td>' +
-      '<td><button class="nazev" data-akce="otevriKnihu" data-id="' + h(k.id) + '">' + h(k.nazev) + '</button></td>' + bunka(k.autor) + bunka(nazevZanru(k)) + bunka(umisteni(k)) + bunka(textProdeje(k)) +
+      '<td><button class="nazev" data-akce="otevriKnihu" data-id="' + h(k.id) + '">' + h(k.nazev) + '</button></td>' + bunka(k.autor) + bunka(nazevZanru(k)) + bunkaUmisteni(k, v) + bunka(textProdeje(k)) +
       '<td><button class="male" data-akce="upravRadekTabulky" data-id="' + h(k.id) + '" aria-label="Upravit ' + h(k.nazev) + '">Upravit</button></td></tr>';
   }).join('');
   if (uprava) {
@@ -125,6 +125,12 @@ function ukazTabulku(knihy) {
   const isbn = Isbn.naIsbn13(L.q).isbn;
   $('#nic').innerHTML = knihy.length ? '' : '<div class="karta prazdno"><h2>Nic se nenašlo</h2><p class="vedlejsi">Zkus kratší slovo, nebo zruš filtr či místo.</p>' + (isbn && !K.stejne(S.knihy, { isbn: isbn }).length ? '<button class="tl" data-akce="pridejHledane" data-isbn="' + isbn + '">Přidat knihu s ISBN ' + isbn + '</button>' : '') + '</div>';
   ukazVyberPc();
+}
+// Nejvýš dva řádky: místo a místnost, pod nimi regál a police. Co je vybrané vlevo, se neopakuje. Celé umístění je v popisku.
+function bunkaUmisteni(k, v) {
+  const m = podleId('mista', k.misto_id), r = k.mistnost_id && podleId('mistnosti', k.mistnost_id);
+  const radky = [[!v.misto && m && m.nazev, !v.mistnost && r && r.nazev], [k.regal, k.police]].map(function (x) { return x.filter(Boolean).join(', '); }).filter(Boolean);
+  return '<td class="umisteni" title="' + h(umisteni(k)) + '">' + radky.map(function (x) { return '<div>' + h(x) + '</div>'; }).join('') + '</td>';
 }
 function radekTabulky(id) { return Array.from($('#seznam').rows).find(function (r) { return r.dataset.id === id; }); }
 function ukazVyberPc() {

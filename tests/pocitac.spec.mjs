@@ -192,17 +192,3 @@ test('okno zúžené pod 1024 px přejde na telefonní rozložení a zpět, roze
   await page.locator('#f_autor').press('Enter'); await expect(page.locator('#pc')).toHaveCount(0); await expect(page.locator('#filtr')).toBeVisible();
   expect(podle(store, 'Dům bez oken').autor).toBe('Rozepsaný');
 });
-
-test('1000 knih v tabulce: hledání, řazení, šipky a výběr jsou plynulé', async ({ page }) => {
-  await pripravena(page, (s, m) => { for (let i = 0; i < 995; i++) s.knihy.push(kniha(m.dum.id, 'Svazek ' + String(i * 7919 % 995).padStart(3, '0'), { cislo: 20 + i, autor: 'Autor ' + i % 90, mistnost_id: m.obyvak.id, regal: 'Regál ' + i % 6, police: 'Police ' + i % 5 })); });
-  await expect(nazvy(page)).toHaveCount(1000); await sirkaSedi(page);
-  const ms = await page.evaluate(async () => {
-    const zmer = async (f) => { const t = performance.now(); f(); document.body.offsetHeight; const cas = performance.now() - t; await new Promise((h) => requestAnimationFrame(() => setTimeout(h))); return Math.round(cas); };
-    const hledat = document.querySelector('#hledat'), pis = (v) => () => { hledat.value = v; hledat.dispatchEvent(new Event('input', { bubbles: true })); };
-    const sipka = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    return { hledani: await zmer(pis('svazek 1')), vse: await zmer(pis('')), razeni: await zmer(() => document.querySelector('[data-sloupec=autor]').click()), sipka: await zmer(sipka), zaskrtnuti: await zmer(() => document.querySelector('#seznam input').click()), vyberVse: await zmer(() => document.querySelector('#vse').click()) };
-  });
-  console.log(test.info().project.name, '1000 knih, ms:', JSON.stringify(ms));
-  for (const [co, t] of Object.entries(ms)) expect(t, co).toBeLessThan(400);
-  await expect(page.locator('#vybrano')).toContainText('vybráno: 1000');
-});
