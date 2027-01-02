@@ -89,7 +89,7 @@
     const regal = f.regal && klic(f.regal), police = f.police && klic(f.police), autor = f.autor && klic(f.autor), nakladatel = f.nakladatel && klic(f.nakladatel), jazyk = f.jazyk && klic(f.jazyk);
     return knihy.filter(function (k) {
       return (!f.misto || k.misto_id === f.misto) && (!f.mistnost || k.mistnost_id === f.mistnost) && (!f.bezMistnosti || !k.mistnost_id) &&
-        (!regal || klic(k.regal) === regal) && (!police || klic(k.police) === police) && shodne(k.zanr_id, f.zanr) && shodne(k.stav, f.stav) && (!f.prodej || k.prodejni_stav === 'na_prodej') &&
+        (!regal || klic(k.regal) === regal) && (!police || klic(k.police) === police) && shodne(k.zanr_id, f.zanr) && shodne(k.stav, f.stav) && (!f.prodej || k.prodejni_stav === (f.prodej === true ? 'na_prodej' : f.prodej)) &&
         (!autor || autori(k).some(function (a) { return klic(a) === autor; })) && (!nakladatel || klic(k.nakladatel) === nakladatel) && (!jazyk || klic(k.jazyk) === jazyk) && (!f.bezIsbn || !k.isbn);
     });
   }
@@ -134,6 +134,11 @@
     return knihy.map(function (k) { return { k: k, p: prijmeni(k.autor) }; }).sort(function (a, b) { return !a.p - !b.p || podle(a.p, b.p) || nazev(a.k, b.k); }).map(function (x) { return x.k; });
   }
 
+  // Tabulka na počítači: řazení podle libovolného sloupce oběma směry, prázdné vždy na konci
+  function seradPodle(knihy, hodnota, dolu) {
+    return knihy.map(function (k) { return { k: k, v: hodnota(k) || '' }; }).sort(function (a, b) { return !a.v - !b.v || (dolu ? -1 : 1) * podle(a.v, b.v) || podle(a.k.nazev, b.k.nazev) || a.k.cislo - b.k.cislo; }).map(function (x) { return x.k; });
+  }
+
   // Obsah souboru zálohy. Když v datech chybí místo, místnost nebo žánr některé knihy, záloha nevznikne.
   function zaloha(data, verze, cas) {
     const id = function (t) { return new Map(data[t].map(function (x) { return [x.id, x]; })); };
@@ -152,5 +157,5 @@
   function den(cas) { // RRRR-MM-DD podle hodin zařízení
     return cas.getFullYear() + '-' + String(cas.getMonth() + 1).padStart(2, '0') + '-' + String(cas.getDate()).padStart(2, '0');
   }
-  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
+  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, prijmeni, seradPodle, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
 })(globalThis);

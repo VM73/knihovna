@@ -16,6 +16,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Verze 6 je na webu od 2. 1. 2027 (`e5de2d7`):** hledání, filtry, řazení, hromadný přesun, upozornění na chybějící místnost. Bez migrace.
 - **Prompt „jen hlavní řada“ je nasazený od 2. 1. 2027:** funkce `knihovna-cti-polici` verze 3, shodná s repem, bez přihlášení vrací 401. Přes appku se skutečnou fotkou zatím neběžela.
 - **Verze 7 je na webu od 2. 1. 2027 (`1c63d6c`):** pohled Police, náhradní obálky, správa žánrů, filtr autor, nakladatel, jazyk a bez ISBN. Bez migrace, Edge Function beze změny. Na iPhonu neběžela.
+- **Verze 8 je hotová jen místně ve větvi `rozpracovano` (2. 1. 2027), bez pushe:** rozložení pro počítač od 1024 px. Bez migrace, Edge Function beze změny. Pod 1024 px je vzhled shodný s verzí 7 (104 snímků na pixel).
 - **Migrace 002 běžela 1. 1. 2027 ručně v SQL Editoru**, proto není v historii migrací. Znovu ji nespouštět. Ověřeno čtením databáze.
 - **Edge Function `knihovna-cti-polici`** je nasazená s `verify_jwt = false`, secret `KNIHOVNA_ANTHROPIC_API_KEY` vložil vlastník.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
@@ -68,6 +69,10 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Filtr autor a nakladatel:** píše se, platí ale jen hodnota, která v soupisu je. Nedopsaný text appka potichu nepoužije, řekne si o výběr. Autoři v jednom poli se dělí čárkou, filtr najde i spoluautora.
 - **Žánry:** tabulka nemá `upraveno`, souběh hlídá podmínka na původní název nebo pořadí. Počet knih se před smazáním načte ze serveru a těsně před smazáním ověří znovu, mezi tím ověřením a smazáním zůstává zlomek sekundy. Smazání vyprázdní žánr v databázi (`on delete set null`) a tím změní i `upraveno` knih, appka proto potom načítá data znovu.
 - **Hromadný přesun:** mění se jen to, co uživatel vybere, ostatní pole se neposílají. Prázdné nebo různé pole znamená „Beze změny“, maže jen výslovné „Vymazat“. Potvrzení vypíše všechna čtyři pole a u kolika knih se co vymaže. Změna místa bez místnosti místnost vymaže (patří k původnímu místu), regál a police zůstanou; knihy, které na cílovém místě už jsou, o místnost nepřijdou a mají vlastní zápis. Jde po 30 knihách a každá má podmínku na vlastní `upraveno`. Co mezitím změnil někdo jiný, se nepřesune a appka to ukáže.
+- **Počítač od 1024 px:** tři sloupce na jedné obrazovce, řídí to `SIROKY` v `pocitac.js` a `@media (min-width: 1024px)` v `app.css`. Pod 1280 px se detail otevře přes tabulku. Filtry platí hned, pohled Police / Seznam se tu nepoužívá (obojí je vidět naráz). Adresa `#/kniha/…` otevře stejnou obrazovku s detailem. Řazení tabulky se pamatuje zvlášť.
+- **Úprava v řádku** používá stejný formulář, kontrolu i souběh jako telefon (`F.radek`). Rozepsanou úpravu přežije hledání, filtr, změna místa i zúžení okna; zavření, šipka a jiná kniha se nejdřív zeptají.
+- **Hromadná změna na počítači** je přesun rozšířený o žánr, stav a prodej (`M.vse`), pravidla jsou stejná. Prodej nejde vymazat, v databázi je povinný. Na telefonu zůstává jen přesun.
+- **USB čtečka:** píše do hledání (i když v něm není kurzor) nebo do pole ISBN v Přidat. Znaky z české klávesnice (`+ěščřžýáíé`) se převedou na číslice jen tehdy, když jich je přesně 10 nebo 13. Karta skeneru je na počítači s myší schovaná.
 - **Skener v appce:** `.wasm` se stahuje až při spuštění skeneru, proto není v `SHELL` v `sw.js`. Fotoaparát zůstává zapnutý mezi knihami, vypne ho odchod, pozadí nebo minuta nečinnosti.
 - **Umístění při přidávání** se drží, dokud uživatel nezmění výběr v záhlaví. Úprava ani přesun jiné knihy ho nemění.
 
@@ -76,11 +81,11 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - `scripts/cti_polici.py`: lokální zkouška čtení polic. `--odhad` nic neposílá. Klíč je v `.env` (`KNIHOVNA_ANTHROPIC_API_KEY`), výsledky jdou do `vysledky/`, obojí mimo git.
 - `supabase/functions/knihovna-cti-polici/`: `jadro.ts` (celá logika, testuje se v Node), `klient.ts` (nastavení klienta Supabase), `index.ts` (připojení k Supabase a AI). `PROMPT` a `SCHEMA` musí být stejné jako v `cti_polici.py`.
 - `PRAVIDLA_ETAPA4` v `cti_polici.py`: jedno **neotestované** pravidlo (gramodesky, CD a DVD jen jako upozornění), v promptu není.
-- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `knihovny.js` (hledání, paměť odpovědí, počítadlo), `skener.js` (fotoaparát a čtečka), `fotka.js` (zmenšení bez polohy, úložiště v telefonu), `police.js` (čtení, kontrola a uložení police), `hrbety.js` (pohled Police, hřbety, obálky), `seznam.js` (seznam knih, filtr, výběr, hromadný přesun), `zanry.js` (správa žánrů), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
+- `index.html`, `app.css`, `app.js` (obrazovky), `api.js` (přihlášení, data, číslo verze), `vypocty.js` (čisté funkce), `demo.js` (`?demo=1`, vymyšlené knihy bez Supabase), `knihovny.js` (hledání, paměť odpovědí, počítadlo), `skener.js` (fotoaparát a čtečka), `fotka.js` (zmenšení bez polohy, úložiště v telefonu), `police.js` (čtení, kontrola a uložení police), `hrbety.js` (pohled Police, hřbety, obálky), `pocitac.js` (rozložení od 1024 px, tabulka, úprava v řádku, klávesy), `seznam.js` (seznam knih, filtr, výběr, hromadný přesun), `zanry.js` (správa žánrů), `isbn.js`, `sw.js`. Při vydání zvýšit `VERZE` v `api.js` i `CACHE` v `sw.js`.
 - `pokus.html`, `pokus.js`: pokusná stránka z etapy 1 (skener, Knihovny.cz).
 - `vendor/`: čtečka kódů a supabase-js 2.121.0, `fonts/`: EB Garamond a Alegreya Sans, vše s licencemi.
 - `?debug=1` ukáže log. Nepatří do něj e-maily, tokeny ani názvy knih.
-- Testy: `npm test` (Node, Chrome, iPhone 13 a iPhone 14 Pro Max 430 × 932), jen proti náhradě Supabase (`tests/supabase-mock.mjs`), do skutečné databáze nic nezapisují. WebKit pouštět samostatně a v jednom procesu, víc najednou se na Windows zasekává. Výřez nahoře umí podvrhnout jen Chrome, zkouší ho `tests/vyrez.spec.mjs`.
+- Testy: `npm test` (Node, Chrome, Edge, iPhone 13 a iPhone 14 Pro Max 430 × 932), jen proti náhradě Supabase (`tests/supabase-mock.mjs`), do skutečné databáze nic nezapisují. WebKit pouštět samostatně a v jednom procesu, víc najednou se na Windows zasekává. Výřez nahoře umí podvrhnout jen Chrome, zkouší ho `tests/vyrez.spec.mjs`. Rozložení od 1024 px zkouší `tests/pocitac.spec.mjs` v projektech `pc…` a `edge…` (1024, 1279, 1280, 1920), ostatní testy čekají telefonní rozložení a jdou nejvýš do 1023 px.
 
 ## Další kroky
 
@@ -88,7 +93,7 @@ Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Č
 
 1. Fotka police s novým promptem na iPhonu, nejlíp police se zadní řadou.
 2. Hromadný přesun vyzkoušet na iPhonu na skutečných knihách.
-3. Verzi 7 vyzkoušet na iPhonu. Verze 8: rozložení pro počítač (zbytek etapy 2).
+3. Verzi 7 vyzkoušet na iPhonu. Verze 8: kontrola v chatu, potom push do `main` a zkouška na počítači se skutečnou USB čtečkou. Verze 9: přetažení fotek a HEIC.
 4. Etapa 5: prodej.
 5. Etapa 6: dokončení.
 

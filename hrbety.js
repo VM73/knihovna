@@ -34,10 +34,19 @@ function htmlPolic(knihy) {
       '<div class="hrbety">' + p.knihy.map(hrbet).join('') + '</div></section>';
   }).join('');
 }
+// Počítač: police stojí vedle sebe v jednom vodorovném pásu. Šířka je spočítaná, aby pás při posouvání neposkakoval.
+function htmlPolicVRade(knihy) {
+  return K.naPolice(knihy, serad(S.mista), serad(S.mistnosti)).map(function (p) {
+    const sirka = p.knihy.reduce(function (n, k) { return n + K.vazba(k.nazev).sirka + 2; }, 10), kde = p.zbytek ? 'Bez regálu nebo police' : umisteni({ misto_id: p.misto_id, mistnost_id: p.mistnost_id, regal: p.regal, police: p.police });
+    return '<section class="police" style="width:' + Math.max(sirka, 150) + 'px"><div class="popis-police" title="' + h(kde) + '"><h3>' + h(kde) + '</h3><span class="vedlejsi mensi">' + K.knih(p.knihy.length) + '</span></div><div class="hrbety">' + p.knihy.map(hrbet).join('') + '</div></section>';
+  }).join('');
+}
 function ukazPolice(knihy) {
   if (!knihy.some(function (k) { return k.id === vytazena; })) vytazena = null;
   $('#vysledky').innerHTML = '<div id="police">' + htmlPolic(knihy) + '</div>';
-  ukazVytazenou();
+  ukazVytazenou(); nactiPismoHrbetu();
+}
+function nactiPismoHrbetu() {
   const pismo = '600 ' + PISMO_HRBETU + 'px "EB Garamond"';
   if (document.fonts && !document.fonts.check(pismo, 'aě')) document.fonts.load(pismo, 'aě').then(function (f) { // šířky změřené náhradním písmem neplatí
     sirkyNazvu.clear();
@@ -51,6 +60,7 @@ function ukazVytazenou() {
     '<a class="tl hlavni" href="#/kniha/' + h(k.id) + '">Otevřít</a></div>' : '';
 }
 function vytahni(el) {
+  if ($('#pc')) { vyberKnihu(el.dataset.id, true).then(function (ok) { if (ok) ukazVybranou(); }); return; }
   const puvodni = $('.hrbet[aria-pressed=true]');
   if (puvodni) puvodni.setAttribute('aria-pressed', 'false');
   vytazena = puvodni === el ? null : el.dataset.id;

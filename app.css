@@ -213,3 +213,76 @@ dialog::backdrop { background: rgba(20, 10, 4, .55); }
 #debug.chyba { border-color: #f33; }
 @media (max-width: 359px) { .misto { padding: 0 8px; gap: 5px; } .misto svg:first-child { display: none; } }
 @media (min-width: 560px) { .tlacitka.siroka { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
+
+/* ---------- Počítač, od 1024 px. Pod touhle šířkou se nesmí nic změnit. ---------- */
+.jen-pocitac { display: none; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) { #karta-skener { display: none; } .jen-pocitac { display: block; } }
+@media (min-width: 1024px) {
+  .zahlavi:has(.prepinac) { display: flex; align-items: center; gap: 14px 28px; padding: calc(12px + env(safe-area-inset-top)) 24px 12px; }
+  .zahlavi:has(.prepinac) > .radek { display: contents; }
+  .zahlavi:has(.prepinac) > .prepinac { order: 1; margin: 0 !important; width: 300px; flex: none; }
+  .zahlavi:has(.prepinac) .vpravo { order: 3; margin-left: auto; }
+  .zahlavi #hledat { order: 2; flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--ram); border-radius: 8px; background: var(--karta); color: var(--text); font: inherit; }
+  .zahlavi #hledat::placeholder { color: var(--vedlejsi); opacity: 1; }
+  body:has(#pc) .misto { display: none; }
+  main:has(#pc) { max-width: none; padding: 0; }
+  #pc { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: calc(100dvh - 68px); }
+  #pc-mista { position: sticky; top: 0; align-self: start; max-height: 100dvh; overflow: auto; padding: 20px 8px 20px 16px; }
+  #pc-mista h2 { padding: 0 12px 8px; }
+  #pc-mista button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+  #pc-mista button.mistnost { padding-left: 28px; font-weight: 400; }
+  #pc-mista button:hover { background: var(--vybrano); }
+  #pc-mista button[aria-pressed=true] { background: var(--kuze); color: var(--na-kuzi); font-weight: 700; }
+  #pc-mista .tl { margin-top: 12px; min-height: 44px; }
+  #pc-stred { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; padding: 20px 20px 32px 16px; }
+  #pc-nadpis { font-size: 24px; }
+  #pc-filtry { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; align-items: start; }
+  #pc-filtry .pole { position: relative; gap: 2px; font-size: 15px; }
+  #pc-filtry .pole input, #pc-filtry .pole select { min-height: 44px; font-size: 16px; }
+  #pc-filtry > .stitky { grid-column: 1 / -1; }
+  #pc-filtry .zrusit { border-color: transparent; background: none; color: var(--odkaz); font-weight: 700; }
+  #pc-filtry .pole [role=status] { display: none; }
+  #pc-filtry .pole:focus-within [role=status]:not(:empty) { display: block; position: absolute; z-index: 3; top: 100%; left: 0; width: max-content; max-width: 340px; margin-top: 4px; padding: 10px; border: 1px solid var(--ram); border-radius: 8px; background: var(--pozadi); }
+  #pc #police { display: flex; gap: 22px; overflow-x: auto; padding: 10px 2px 4px; }
+  #pc .police { flex: none; contain-intrinsic-size: auto 240px; }
+  #pc .popis-police h3 { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pc .hrbety { flex-wrap: nowrap; }
+  .nad-tabulkou { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .nad-tabulkou p { flex: 1; }
+  #pocet { font: inherit; font-weight: 700; }
+  .nad-tabulkou .tl { width: auto; min-height: 44px; }
+  .nad-tabulkou .text { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; cursor: pointer; }
+  #tabulka { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  #tabulka th { position: sticky; top: 0; z-index: 1; padding: 0; background: var(--pozadi); text-align: left; font-weight: 400; box-shadow: inset 0 -1px var(--linka); }
+  #tabulka th button { width: 100%; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--vedlejsi); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+  #tabulka th[aria-sort] button { color: var(--text); font-weight: 700; }
+  #tabulka td { padding: 0 8px; border-bottom: 1px solid var(--linka); overflow-wrap: anywhere; }
+  #tabulka td:first-child, #tabulka td:last-child { padding: 0; }
+  #tabulka tbody tr { scroll-margin: 52px 0 12px; cursor: pointer; }
+  #tabulka tbody tr:hover { background: var(--karta); }
+  #tabulka tr.vybrany { background: var(--vybrano); }
+  #tabulka tr[aria-current] { box-shadow: inset 4px 0 0 var(--kuze); background: var(--karta); }
+  #tabulka tr.vybrany[aria-current] { background: var(--vybrano); }
+  #tabulka td .nazev { width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; color: inherit; font-size: 18px; text-align: left; cursor: pointer; }
+  #tabulka .male { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; cursor: pointer; }
+  .zas { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+  .zas input { width: 20px; height: 20px; margin: 0; accent-color: var(--kuze); }
+  .skryte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #tabulka tr.uprava, #tabulka tr.uprava:hover { background: var(--karta); cursor: default; }
+  #tabulka tr.uprava > td { padding: 14px; border: 2px solid var(--ram); }
+  .mrizka { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .s-nabidkou { display: grid; gap: 6px; }
+  .mrizka .pole:first-child { grid-column: span 2; }
+  .uprava .tlacitka { grid-template-columns: 180px 140px; }
+  #pc-detail { display: none; align-content: start; grid-auto-rows: max-content; gap: 14px; padding: 20px; background: var(--karta); border-left: 1px solid var(--linka); overflow: auto; }
+  #pc-detail.otevreny { display: grid; grid-template-columns: minmax(0, 1fr); position: fixed; z-index: 2; top: 0; right: 0; bottom: 0; width: 360px; border-left: 2px solid var(--ram); }
+  #pc-detail .zavrit { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--odkaz); cursor: pointer; }
+  #pc-detail dl div { grid-template-columns: 92px minmax(0, 1fr); padding: 8px 12px; }
+  #pc-detail #nazev { font-size: 25px; }
+}
+@media (min-width: 1280px) {
+  #pc { grid-template-columns: 220px minmax(0, 1fr) 320px; }
+  #pc-stred { padding: 20px 24px 32px 20px; }
+  #pc-detail, #pc-detail.otevreny { display: grid; grid-template-columns: minmax(0, 1fr); position: sticky; z-index: auto; top: 0; align-self: start; width: auto; height: 100dvh; border-left: 1px solid var(--linka); }
+  #pc-detail .zavrit { display: none; }
+}

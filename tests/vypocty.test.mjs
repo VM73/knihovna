@@ -169,3 +169,9 @@ test('police: místo, místnost, regál, police a knihy podle názvu; bez regál
   assert.deepEqual(r.map((p) => [p.regal, p.police, p.knihy.map((x) => x.id)]), [['Regál 2', 'Police 1', [5, 4]], ['Regál 10', 'Police 1', [3]], ['Regál 1', 'Police 1', [1]], ['Regál 1', 'Police 1', [8]], ['Regál 1', 'Police 1', [2]], [undefined, undefined, [7, 6]]]);
   assert.equal(r.at(-1).zbytek, true);
 });
+test('seradPodle: oba směry, prázdné vždy na konci, česká abeceda', () => {
+  const k = (cislo, nazev, autor) => ({ cislo, nazev, autor }), x = [k(1, 'Chata', null), k(2, 'Cesta', 'Z'), k(3, 'Čáp', 'A'), k(4, 'Dům', '')];
+  const jdi = (dolu) => globalThis.K.seradPodle(x, (a) => a.autor, dolu).map((a) => a.nazev);
+  assert.deepEqual(jdi(false), ['Čáp', 'Cesta', 'Dům', 'Chata']);
+  assert.deepEqual(jdi(true), ['Cesta', 'Čáp', 'Dům', 'Chata']);
+});

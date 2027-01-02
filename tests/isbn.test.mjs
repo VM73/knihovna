@@ -28,3 +28,8 @@ test('předpona ISBN a různé pomlčky se odstraní, 10 a 13 z předpony se nep
   assert.equal(Isbn.naIsbn13('ISBN 1-00-000000-' + [...'0123456789X'].find((x) => Isbn.naIsbn13('100000000' + x).isbn)).isbn, Isbn.naIsbn13('100000000' + [...'0123456789X'].find((x) => Isbn.naIsbn13('100000000' + x).isbn)).isbn);
   for (const v of ['ISBN', 'ISBN-13', 'ISBN-13: 80-75551-03', 'ISBN 80-75551-03-4', 'ISSN 80-75551-03-6', 'ISBN 80-75551-03-6 ISBN']) assert.ok(Isbn.naIsbn13(v).chyba, v);
 });
+test('USB čtečka na české klávesnici: znaky z horní řady jsou číslice, jiný text ne', () => {
+  assert.equal(naIsbn13('íýááééééééé+ř').isbn, '9788000000015');
+  assert.equal(naIsbn13('ÍÝÁÁÉÉÉÉÉÉÉ+Ř').isbn, '9788000000015');
+  assert.match(naIsbn13('říše').chyba, /10 nebo 13/);
+});

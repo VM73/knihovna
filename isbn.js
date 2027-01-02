@@ -10,10 +10,15 @@
     for (var i = 0; i < 10; i++) n += (s[i] === 'X' ? 10 : Number(s[i])) * (10 - i);
     return n % 11 === 0;
   }
+  // USB čtečka na české klávesnici píše místo číslic znaky z horní řady
+  function zCtecky(s) {
+    var t = s.trim().toLowerCase();
+    return /^[+ěščřžýáíé]{9}([+ěščřžýáíé]{4}|[+ěščřžýáíéx])$/.test(t) ? t.replace(/[^x]/g, function (c) { return '+ěščřžýáíé'.indexOf(c) < 9 ? '+ěščřžýáí'.indexOf(c) + 1 : 0; }) : s;
+  }
   // Vrací { isbn: '978…' } nebo { chyba: 'hláška pro uživatele' }
   function naIsbn13(vstup) {
     // Pryč mezery, všechny druhy pomlček, dvojtečky, tečky a neviditelné znaky z kopírování
-    var s = String(vstup == null ? '' : vstup).replace(/[\s\p{Pd}\p{Cf}\u2212\u2043:.]/gu, '').toUpperCase();
+    var s = zCtecky(String(vstup == null ? '' : vstup)).replace(/[\s\p{Pd}\p{Cf}\u2212\u2043:.]/gu, '').toUpperCase();
     if (/^ISBN/.test(s)) {
       s = s.slice(4);
       // „ISBN-10“ a „ISBN-13“: pozná se podle délky, aby se neuřízl začátek skutečného čísla
