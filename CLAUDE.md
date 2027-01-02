@@ -13,7 +13,8 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - Záloha z iPhonu je vyzkoušená a zkontrolovaná (1. 1. 2027). Oprava obnovy je v `main` (`7741347`).
 - **Etapa 3, čárový kód, splněná 1. 1. 2027 (verze 3 na webu).** Vlastník přidal na iPhonu 10 skutečných knih, funguje i opsané desetimístné ISBN.
 - **Etapa 4, fotka police, splněná 2. 1. 2027 (verze 5 na webu).** Zkouška na iPhonu: 12 z 12 čitelných hřbetů přečteno správně a uloženo.
-- **Verze 6 je hotová ve větvi `rozpracovano`, nenasazená, čeká na kontrolu v chatu:** hlavní řada u fotky police, hledání, filtry, řazení, hromadný přesun. Bez migrace. Nasazená funkce má pořád starý prompt, nový se skutečnou AI neběžel.
+- **Verze 6 je na webu od 2. 1. 2027 (`e5de2d7`):** hledání, filtry, řazení, hromadný přesun, upozornění na chybějící místnost. Bez migrace.
+- **Nový prompt (jen hlavní řada) NENÍ nasazený.** Zkouška 2. 1. 2027 neprošla, funkce `knihovna-cti-polici` zůstává ve verzi 2 se starým promptem. Prompt v repu (`jadro.ts`, `cti_polici.py`) je proto novější než nasazený: funkci nenasazovat, dokud se v chatu nerozhodne o promptu.
 - **Migrace 002 běžela 1. 1. 2027 ručně v SQL Editoru**, proto není v historii migrací. Znovu ji nespouštět. Ověřeno čtením databáze.
 - **Edge Function `knihovna-cti-polici`** je nasazená s `verify_jwt = false`, secret `KNIHOVNA_ANTHROPIC_API_KEY` vložil vlastník.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
@@ -26,6 +27,13 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 | 2. Porovnání modelů | Sonnet asi 0,47 Kč a 9 s za fotku, Haiku 0,04 Kč a 12 s |
 | 3. Skener na iPhonu přečte 5 z 5 kódů | definitivně splněno v Safari i z plochy, všechna ISBN odpovídají skutečným knihám |
 | 4. Knihovny.cz z GitHub Pages na iPhonu | splněno v Safari i z plochy |
+
+### Zkouška promptu „jen hlavní řada“ (2. 1. 2027)
+
+6 fotek z etapy 1, každá jednou, Sonnet 5.6, 2,86 Kč. Zadní řada je na 3 fotkách, sousední police s knihami na 4, aspoň jedno z toho na 5 ze 6.
+
+- Splněno: všech 71 povinných knih hlavní řady je v seznamu, sousední police není v seznamu na žádné fotce, na dvou fotkách ze tří je zadní řada vynechaná.
+- **Nesplněno:** na fotce, kde je vpředu komín ležatých knih a slovník a za nimi stojí druhá řada, vypsal model 8 položek ze zadní řady (4 z nich gramodesky) a 5 dalších započítal do nečitelných. Na jedné další fotce vyšly 2 nečitelné místo 1, původ druhé není jasný.
 
 ## Rozhodnutí
 
@@ -52,7 +60,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Fotka police čte jen hlavní řadu** vpředu na jedné polici. Zadní řada, sousední police a useknuté knihy se vynechají a nehlásí, výjimka je useknutá kniha z hlavní řady s čitelným názvem (`castecne`). Hodnotu `druha_rada` ze starších záznamů appka neukazuje.
 - **Bez místnosti** appka u fotky police upozorní předem a uloží až po potvrzení.
 - **Seznam knih:** hledání, filtr i řazení běží jen v telefonu nad načtenými daty. Místo a místnost filtru jsou totéž co výběr v záhlaví. Hledání a filtr drží do zavření appky nebo odhlášení, řazení se pamatuje. Autor se řadí podle posledního slova před čárkou (příjmení).
-- **Hromadný přesun:** nastaví všem vybraným celé umístění, prázdné pole se vymaže. Jde po 30 knihách a každá má podmínku na vlastní `upraveno`. Co mezitím změnil někdo jiný, se nepřesune a appka to ukáže.
+- **Hromadný přesun:** mění se jen to, co uživatel vybere, ostatní pole se neposílají. Prázdné nebo různé pole znamená „Beze změny“, maže jen výslovné „Vymazat“. Potvrzení vypíše všechna čtyři pole a u kolika knih se co vymaže. Změna místa bez místnosti místnost vymaže (patří k původnímu místu), regál a police zůstanou; knihy, které na cílovém místě už jsou, o místnost nepřijdou a mají vlastní zápis. Jde po 30 knihách a každá má podmínku na vlastní `upraveno`. Co mezitím změnil někdo jiný, se nepřesune a appka to ukáže.
 - **Skener v appce:** `.wasm` se stahuje až při spuštění skeneru, proto není v `SHELL` v `sw.js`. Fotoaparát zůstává zapnutý mezi knihami, vypne ho odchod, pozadí nebo minuta nečinnosti.
 - **Umístění při přidávání** se drží, dokud uživatel nezmění výběr v záhlaví. Úprava ani přesun jiné knihy ho nemění.
 
@@ -71,8 +79,8 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
 
-1. Kontrola verze 6 v chatu, potom nasadit funkci (nový prompt) a web (sloučit `rozpracovano` do `main`).
-2. Zkouška nového promptu na skutečných fotkách, třeba 6 fotek z etapy 1 (asi 3 Kč), jen po schválení.
+1. Rozhodnout v chatu, co s promptem pro zadní řadu (viz Zkouška promptu), potom případně nová zkouška a nasazení funkce.
+2. Hromadný přesun vyzkoušet na iPhonu na skutečných knihách.
 3. Zbytek etapy 2: pohled na police, náhradní obálky, správa žánrů, počítač.
 4. Etapa 5: prodej.
 5. Etapa 6: dokončení.
