@@ -41,6 +41,12 @@ const ApiDemo = (function () {
       const x = D[t].find(function (y) { return y.id === id && (!upraveno || y.upraveno === upraveno); });
       return x ? kopie(Object.assign(x, data, t === 'knihy' || t === 'skeny' ? { upraveno: novyCas() } : {})) : null;
     },
+    zmenVic: async function (t, radky, data) {
+      const r = [];
+      for (const x of radky) { const z = await this.zmen(t, x.id, data, x.upraveno); if (z) r.push(z); }
+      return r;
+    },
+    radky: async function (t, id) { return kopie(D[t].filter(function (x) { return id.includes(x.id); })); },
     smaz: async function (t, id) {
       const i = D[t].findIndex(function (y) { return y.id === id; });
       if (i >= 0) D[t].splice(i, 1);

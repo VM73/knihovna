@@ -184,6 +184,7 @@ for (const zpusob of ['tise', 'vyjimka']) {
     auth.selhani.logout = 500;
     await blokujUloziste(page, ['removeItem'], zpusob);
     await odhlas(page);
+    await expect.poll(() => ulozenaSession(page)).toBe(''); // přepis je kvůli Avastu odložený (setTimeout), obnovení v téže milisekundě by ho předběhlo
     await page.reload();
     await expect(page.locator('#f_email')).toBeVisible();
     expect(await ulozenaSession(page)).toBe(''); // přepsáno prázdnou hodnotou

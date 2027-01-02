@@ -25,6 +25,7 @@ async function fotka(page, barva = 'teal', w = 3000, h = 2000) {
 const vyfot = async (page, f) => page.locator('input[data-foto]').setInputFiles(f || await fotka(page));
 const ulozenychFotek = (page) => page.evaluate(() => new Promise((h) => { const r = indexedDB.open('knihovna-fotky'); r.onsuccess = () => { const d = r.result; if (!d.objectStoreNames.length) return h(0); const q = d.transaction('fotky').objectStore('fotky').count(); q.onsuccess = () => h(q.result); }; }));
 const patnact = Array.from({ length: 15 }, (_, i) => radek('Vymyšlený díl ' + (i + 1), 'Autor ' + (i + 1)));
+const ulozBezMistnosti = async (page, tlacitko) => { await tl(page, tlacitko).click(); await tl(page, 'Uložit bez místnosti').click(); };
 const radky = (page) => page.locator('.radek-police');
 async function sirkaSedi(page) {
   expect(await page.evaluate(() => ({ preteka: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -58,11 +59,11 @@ test('15 knih: jedna fotka, jedno čtení, jedno klepnutí na uložení', async 
 });
 
 test('nejisté první a oranžové, oprava, potvrzení, smazání a doplnění přežijí zavření appky', async ({ page }) => {
-  const { store, rest } = await pripravena(page, { uprav: (s, m, k) => { Object.assign(k.fce, { seznam: [radek('Jistá', 'Autor'), radek('Půlka náz', null, 'castecne'), radek('Omyl'), radek('Nejasná', 'X', 'castecne')], necitelnych: 2, upozorneni: ['zakryte', 'neznama'] }); } });
+  const { store, rest } = await pripravena(page, { uprav: (s, m, k) => { Object.assign(k.fce, { seznam: [radek('Jistá', 'Autor'), radek('Půlka náz', null, 'castecne'), radek('Omyl'), radek('Nejasná', 'X', 'castecne')], necitelnych: 2, upozorneni: ['zakryte', 'druha_rada', 'neznama'] }); } });
   await vyfot(page);
   await expect(page.getByRole('heading', { name: 'Zkontroluj 2 knihy' })).toBeVisible();
   await expect(radky(page).locator('.nazev')).toHaveText(['Půlka náz', 'Nejasná', 'Jistá', 'Omyl']);
-  await expect(page.locator('#upozorneni p')).toHaveText(['2 knihy nešly přečíst. Doplň je, nebo je dofoť zblízka.', 'Některé knihy jsou zakryté. Odkryj je a dofoť.']);
+  await expect(page.locator('#upozorneni p')).toHaveText(['2 knihy z této řady nejdou přečíst. Doplň je ručně.', 'Některé knihy jsou zakryté. Odkryj je a dofoť.']);
   const barva = (i) => radky(page).nth(i).evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await barva(0)).not.toBe(await barva(2));
   await radky(page).nth(0).locator('.kniha').click();
@@ -78,7 +79,7 @@ test('nejisté první a oranžové, oprava, potvrzení, smazání a doplnění p
   await page.locator('#rozpracovane a').click();
   await expect(page.getByRole('heading', { name: 'V pořádku 4 knihy' })).toBeVisible();
   rest.zapisy.length = 0;
-  await tl(page, 'Uložit 4 knihy').click();
+  await ulozBezMistnosti(page, 'Uložit 4 knihy');
   await expect(page.locator('#pocet')).toHaveText('4 knihy');
   expect(store.knihy.find((k) => k.nazev === 'Půlka názvu <b>').autor).toBe('Jana Vzorová');
 });
@@ -88,7 +89,7 @@ test('nejisté knihy se bez potvrzení neuloží', async ({ page }) => {
   await page.locator('#rozpracovane a').click();
   await tl(page, 'Uložit 1 knihu').click(); await tl(page, 'Zpět ke kontrole').click();
   await expect(tl(page, 'Uložit 1 knihu')).toBeEnabled(); expect(store.knihy).toEqual([]);
-  await tl(page, 'Uložit 1 knihu').click(); await tl(page, 'Uložit').click();
+  await tl(page, 'Uložit 1 knihu').click(); await tl(page, 'Uložit').click(); await tl(page, 'Uložit bez místnosti').click();
   await expect(page.locator('#pocet')).toHaveText('1 kniha');
 });
 
@@ -105,7 +106,7 @@ test('kniha, kterou už máte, a kniha na fotce dvakrát: další kus, přeskoč
   await expect(page.locator('#chyba')).toHaveText('Vyber, co s knihami, které už máte.'); expect(store.knihy.length).toBe(3);
   for (const volba of ['Další kus', 'Přeskočit', 'Jiná kniha', 'Další kus']) await radky(page).nth(0).getByRole('button', { name: volba, exact: true }).click();
   await expect(page.getByRole('heading', { name: 'V pořádku 6 knih' })).toBeVisible();
-  await tl(page, 'Uložit 5 knih').click();
+  await ulozBezMistnosti(page, 'Uložit 5 knih');
   await expect(page.locator('#hlaska')).toHaveText('Uloženo 5 knih');
   expect(store.knihy.map((k) => [k.nazev, k.kusu])).toEqual([['Maják', 2], ['Vlak', 1], ['Zahrada', 1], ['Zahrada', 1], ['Dvojče', 2], ['Nová', 1]]);
 });
@@ -184,7 +185,7 @@ test('stejná fotka podruhé se nečte; zahozený seznam jde zdarma otevřít', 
   await expect(page.locator('#hlaska')).toHaveText('Seznam je zahozený'); await expect(page.locator('#rozpracovane')).toHaveCount(0);
   expect(await ulozenychFotek(page)).toBe(0);
   await vyfot(page, f); await tl(page, 'Otevřít seznam').click();
-  await tl(page, 'Uložit 1 knihu').click(); await expect(page.locator('#pocet')).toHaveText('1 kniha');
+  await ulozBezMistnosti(page, 'Uložit 1 knihu'); await expect(page.locator('#pocet')).toHaveText('1 kniha');
   await page.getByRole('link', { name: 'Přidat', exact: true }).click(); await vyfot(page, f);
   await expect(page.locator('#chyba')).toHaveText('Knihy z téhle fotky už jsou uložené.');
   expect(fce.volani.length).toBe(1); expect(store.knihy.length).toBe(1);
@@ -198,9 +199,9 @@ test('dvě zařízení: cizí změna se nepřepíše, uložená police se neulo�
   await expect(page.locator('#hlaska')).toContainText('mezitím změnil někdo jiný');
   await expect(radky(page).locator('.nazev')).toHaveText(['Jedna', 'Dvě', 'Od druhého']);
   rest.selhani['POST rpc/uloz_sken'] = 'ztracena';
-  await tl(page, 'Uložit 3 knihy').click(); await expect(page.locator('#chyba')).toContainText('zkus to znovu');
+  await ulozBezMistnosti(page, 'Uložit 3 knihy'); await expect(page.locator('#chyba')).toContainText('zkus to znovu');
   rest.selhani = {};
-  await tl(page, 'Uložit 3 knihy').click(); await expect(page.locator('#pocet')).toHaveText('3 knihy');
+  await ulozBezMistnosti(page, 'Uložit 3 knihy'); await expect(page.locator('#pocet')).toHaveText('3 knihy');
   expect(store.knihy.length).toBe(3);
 });
 
@@ -214,7 +215,7 @@ test('výpadek při úpravě: změna zůstane a uloží se s dalším pokusem, z
   await page.locator('summary').click(); await page.locator('#f_police').fill('Police 4'); await page.locator('#f_police').blur();
   await expect.poll(() => [store.skeny[0].police, ...store.skeny[0].knihy.map((k) => k.zkontrolovano)].join()).toBe('Police 4,true,true');
   await expect(page.locator('#chyba')).toHaveText('');
-  await tl(page, 'Uložit 2 knihy').click(); await expect(page.locator('#pocet')).toHaveText('2 knihy');
+  await ulozBezMistnosti(page, 'Uložit 2 knihy'); await expect(page.locator('#pocet')).toHaveText('2 knihy');
   expect(store.knihy.map((k) => k.police)).toEqual(['Police 4', 'Police 4']);
 });
 
@@ -266,6 +267,21 @@ test('Najít údaje u uložené knihy: výběr vydání, doplnění, umístění
   await expect(tl(page, 'Najít údaje na Knihovny.cz')).toHaveCount(0);
   expect(store.knihy[0]).toMatchObject({ autor: 'Jana Vzorová', isbn: '9788000000015', rok: 2019, zdroj: 'knihovny_cz', knihovny_cz_id: 'kat.1', regal: 'Regál 1', poznamka: 'moje', jazyk: null });
   expect(dotazy).toEqual(['MĚSTO POD HLADINOU Vzorová', 'Město pod hladinou Vzorová']);
+});
+
+test('bez místnosti: upozornění před focením i u kontroly, uložení až po potvrzení', async ({ page }) => {
+  const { store, fce } = await pripravena(page, { uprav: (s, m, k) => { k.fce.seznam = [radek('Jedna')]; k.fce.necitelnych = 1; k.fce.upozorneni = ['druha_rada']; } });
+  const pozor = page.locator('#bez-mistnosti'), text = 'Není vybraná místnost. Vyber ji v umístění.';
+  await expect(pozor).toHaveText(text); await expect(pozor).toBeInViewport({ ratio: 1 });
+  await page.locator('#kde').click(); await page.locator('#f_mistnost_id').selectOption({ label: 'Pracovna' }); await expect(pozor).toBeHidden();
+  await page.locator('#f_mistnost_id').selectOption(''); await expect(pozor).toHaveText(text);
+  await vyfot(page); await expect(page.locator('#upozorneni p')).toHaveText(['1 kniha z této řady nejde přečíst. Doplň ji ručně.']);
+  await expect(pozor).toHaveText(text);
+  await tl(page, 'Uložit 1 knihu').click(); await expect(page.locator('dialog')).toContainText('1 kniha se uloží jen sem: Dům.');
+  await tl(page, 'Zpět').click(); expect(store.knihy).toEqual([]); await expect(tl(page, 'Uložit 1 knihu')).toBeEnabled();
+  await page.locator('#kde').click(); await page.locator('#f_mistnost_id').selectOption({ label: 'Pracovna' }); await expect(pozor).toBeHidden();
+  await tl(page, 'Uložit 1 knihu').click(); await expect(page.locator('#pocet')).toHaveText('1 kniha');
+  expect(store.knihy[0].mistnost_id).toBe(store.mistnosti[0].id); expect(fce.volani.length).toBe(1);
 });
 
 test('dlouhé názvy se vejdou, i tmavý režim a seznam bez knih', async ({ page }) => {

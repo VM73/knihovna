@@ -7,17 +7,22 @@
   }
   function klic(v) { return (text(v) || '').toLocaleLowerCase('cs'); }
   function bezDia(v) { return klic(v).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
-  function podle(a, b) { return String(a).localeCompare(String(b), 'cs', { numeric: true, sensitivity: 'base' }); }
+  const cesky = new Intl.Collator('cs', { numeric: true, sensitivity: 'base' }); // stejné pořadí jako localeCompare, jen mnohem rychlejší
+  function podle(a, b) { return cesky.compare(String(a), String(b)); }
 
+  // Různé názvy regálu nebo police. „Regál 1“ a „regál 1“ je totéž: ukáže se častější zápis, při shodě ten s velkým písmenem.
+  // Na pořadí knih nesmí záležet, ze serveru chodí podle náhodného id.
+  function nazvy(knihy, pole) {
+    const pocty = new Map(), n = new Map();
+    knihy.forEach(function (k) { if (k[pole]) pocty.set(k[pole], (pocty.get(k[pole]) || 0) + 1); });
+    Array.from(pocty.keys()).sort(function (a, b) { return pocty.get(b) - pocty.get(a) || (a < b ? -1 : 1); }).forEach(function (x) { if (!n.has(klic(x))) n.set(klic(x), x); });
+    return Array.from(n.values()).sort(podle);
+  }
   // Už použité názvy regálu nebo police ve stejném místě a místnosti
   function pouzite(knihy, pole, misto, mistnost, regal) {
-    const nazvy = new Map();
-    knihy.forEach(function (k) {
-      if (!k[pole] || k.misto_id !== misto || (k.mistnost_id || null) !== (mistnost || null)) return;
-      if (regal && klic(k.regal) !== klic(regal)) return;
-      if (!nazvy.has(klic(k[pole]))) nazvy.set(klic(k[pole]), k[pole]);
-    });
-    return Array.from(nazvy.values()).sort(podle);
+    return nazvy(knihy.filter(function (k) {
+      return k.misto_id === misto && (k.mistnost_id || null) === (mistnost || null) && (!regal || klic(k.regal) === klic(regal));
+    }), pole);
   }
   // „regál  1“ se uloží jako existující „Regál 1“
   function sjednot(v, existujici) {
@@ -61,6 +66,41 @@
     return { w: Math.max(1, Math.round(w * m)), h: Math.max(1, Math.round(h * m)) };
   }
 
+  // Hledání: každé napsané slovo musí být v názvu, podtitulu nebo autorovi, nebo být číslem knihy či částí ISBN.
+  const texty = new WeakMap(); // řádek se při změně vymění za nový, uložený text proto nezastará
+  function textKnihy(k) {
+    if (!texty.has(k)) texty.set(k, bezDia([k.nazev, k.podtitul, k.autor].filter(Boolean).join(' ')));
+    return texty.get(k);
+  }
+  function hledac(dotaz, isbn13) { // isbn13 = celý dotaz je platné ISBN (i desetimístné)
+    const slova = bezDia(dotaz).split(' ').filter(Boolean), cislice = bezDia(dotaz).replace(/[\s-]/g, '');
+    const kusIsbn = function (v) { return /^\d{4,}$/.test(v) ? v : null; }, celek = kusIsbn(cislice);
+    const casti = slova.map(function (s) { const m = s.match(/^k?0*(\d+)$/); return { s: s, cislo: m ? Number(m[1]) : null, kod: /^k\d+$/.test(s), isbn: kusIsbn(s.replace(/-/g, '')) }; });
+    return function (k) {
+      if (!slova.length || isbn13 && k.isbn === isbn13 || celek && k.isbn && k.isbn.includes(celek)) return true;
+      const t = textKnihy(k);
+      return casti.every(function (c) {
+        return t.includes(c.s) || c.cislo !== null && k.cislo === c.cislo || c.kod && cislo(k.cislo).toLowerCase().startsWith(c.s) || !!c.isbn && !!k.isbn && k.isbn.includes(c.isbn);
+      });
+    };
+  }
+  function filtruj(knihy, f) { // zanr a stav: '-' = nevyplněno
+    const shodne = function (v, hledane) { return !hledane || (hledane === '-' ? !v : v === hledane); };
+    const regal = f.regal && klic(f.regal), police = f.police && klic(f.police);
+    return knihy.filter(function (k) {
+      return (!f.misto || k.misto_id === f.misto) && (!f.mistnost || k.mistnost_id === f.mistnost) && (!f.bezMistnosti || !k.mistnost_id) &&
+        (!regal || klic(k.regal) === regal) && (!police || klic(k.police) === police) && shodne(k.zanr_id, f.zanr) && shodne(k.stav, f.stav) && (!f.prodej || k.prodejni_stav === 'na_prodej');
+    });
+  }
+  // Autor se řadí podle příjmení prvního autora, tedy podle posledního slova před čárkou. Bez autora až na konec.
+  function prijmeni(autor) { const prvni = (text(autor) || '').split(',')[0].trim(); return prvni ? prvni.split(' ').pop() + ' ' + prvni : ''; }
+  function serazene(knihy, typ) {
+    const nazev = function (a, b) { return podle(a.nazev, b.nazev) || a.cislo - b.cislo; };
+    if (typ === 'nove') return knihy.slice().sort(function (a, b) { return a.vytvoreno < b.vytvoreno ? 1 : a.vytvoreno > b.vytvoreno ? -1 : b.cislo - a.cislo; });
+    if (typ !== 'autor') return knihy.slice().sort(nazev);
+    return knihy.map(function (k) { return { k: k, p: prijmeni(k.autor) }; }).sort(function (a, b) { return !a.p - !b.p || podle(a.p, b.p) || nazev(a.k, b.k); }).map(function (x) { return x.k; });
+  }
+
   // Obsah souboru zálohy. Když v datech chybí místo, místnost nebo žánr některé knihy, záloha nevznikne.
   function zaloha(data, verze, cas) {
     const id = function (t) { return new Map(data[t].map(function (x) { return [x.id, x]; })); };
@@ -79,5 +119,5 @@
   function den(cas) { // RRRR-MM-DD podle hodin zařízení
     return cas.getFullYear() + '-' + String(cas.getMonth() + 1).padStart(2, '0') + '-' + String(cas.getDate()).padStart(2, '0');
   }
-  g.K = { text, klic, bezDia, podle, pouzite, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
+  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
 })(globalThis);

@@ -129,3 +129,20 @@ test('velikost fotky pro AI: strany i tokeny v mezích, nezvětšuje', () => {
   }
   assert.deepEqual(K.rozmerFotky(800, 600), { w: 800, h: 600 });
 });
+test('hledání podle slov, čísla a ISBN', () => {
+  const k = { nazev: 'Žluťoučký kůň', podtitul: 'Druhý díl', autor: 'Eva Říhová', isbn: '9788000000015', cislo: 42 };
+  const najde = (q, isbn) => K.hledac(q, isbn)(k);
+  for (const q of ['', 'zlutoucky', 'KŮŇ říh', 'dil druhy', 'k0042', 'K42', '42', 'k004', '0000001', '978-80-00 00001-5', '978 80 00']) assert.ok(najde(q), q);
+  for (const q of ['zluty', 'k0043', '4', 'kun novak', '800', '1984']) assert.ok(!najde(q), q);
+  assert.ok(najde('8000000016', '9788000000015'), 'desetimístné ISBN');
+  assert.ok(!K.hledac('1234')({ nazev: 'x', isbn: null, cislo: 1 }));
+});
+test('filtr a řazení', () => {
+  const k = (cislo, x) => ({ cislo, nazev: 'N' + cislo, misto_id: 'a', mistnost_id: null, regal: null, police: null, zanr_id: null, stav: null, prodejni_stav: 'nechat', vytvoreno: '2027-01-01T10:00:00+00:00', ...x });
+  const v = [k(1, { mistnost_id: 'r', regal: 'Regál 1' }), k(2, { regal: 'regál 1', zanr_id: 'z', prodejni_stav: 'na_prodej' }), k(3, { misto_id: 'b', stav: 'dobra' })], c = (f) => K.filtruj(v, f).map((x) => x.cislo);
+  assert.deepEqual([c({}), c({ misto: 'a' }), c({ bezMistnosti: true }), c({ regal: 'REGÁL 1' }), c({ zanr: '-' }), c({ zanr: 'z' }), c({ stav: '-' }), c({ stav: 'dobra', misto: 'a' }), c({ prodej: true })], [[1, 2, 3], [1, 2], [2, 3], [1, 2], [1, 3], [2], [1, 2], [], [2]]);
+  assert.deepEqual(K.nazvy(v, 'regal'), ['Regál 1']); assert.deepEqual(K.nazvy(v.slice().reverse(), 'regal'), ['Regál 1'], 'nezáleží na pořadí');
+  assert.deepEqual(K.nazvy(v.concat(k(4, { regal: 'regál 1' })), 'regal'), ['regál 1'], 'častější zápis');
+  const r = [k(1, { nazev: 'Chata', autor: 'Adam Zlý' }), k(2, { nazev: 'Cíl', autor: 'Zora Čápová, Adam Abc' }), k(3, { nazev: 'Hora', autor: null }), k(4, { nazev: 'Čas', autor: 'Cílek, Jan', vytvoreno: '2027-01-01T10:00:00.5+00:00' })], s = (t) => K.serazene(r, t).map((x) => x.cislo);
+  assert.deepEqual(s('nazev'), [2, 4, 3, 1]); assert.deepEqual(s('autor'), [4, 2, 1, 3]); assert.deepEqual(s('nove'), [4, 3, 2, 1]);
+});

@@ -7,19 +7,21 @@ export const MAX_VYSTUP = 16000;
 export const MAX_FOTKA = 6 * 1024 * 1024; // zmenšená fotka z appky má 1 až 3 MB
 const MIN_PLATNOST_S = 180; // token musí vydržet celé čtení, jinak by se zaplacený výsledek nezapsal
 
-// Ověřeno v etapě 1 na 6 fotkách, 71 ze 71 knih. Musí být stejné jako PROMPT a SCHEMA ve scripts/cti_polici.py.
-// Dvě neotestovaná pravidla (PRAVIDLA_ETAPA4 tamtéž) sem přijdou až po schválené zkoušce.
-export const PROMPT = `Na fotce je police s knihami. Přepiš knihy podle textu na hřbetech, zleva doprava, potom knihy položené naležato.
+// Musí být stejné jako PROMPT a SCHEMA ve scripts/cti_polici.py. Verze 6 bere jen hlavní řadu a na skutečných fotkách zatím neběžela,
+// 71 ze 71 knih v etapě 1 platí pro předchozí znění.
+export const PROMPT = `Na fotce je police s knihami. Přepiš knihy z hlavní řady, tedy z řady vpředu na jedné focené polici, podle textu na hřbetech, zleva doprava, potom knihy položené naležato vpředu na téže polici.
 
 Pravidla:
+- Zadní řadu, knihy ze sousedních polic a knihy useknuté okrajem fotky vynech: nedávej je do seznamu, nepočítej je do necitelnych a nehlas je.
+- Jediná výjimka: částečně useknutá kniha z hlavní řady, u které jde přečíst název, do seznamu patří s jistotou "castecne".
 - Piš jen to, co na hřbetu opravdu vidíš. Chybějící nebo nečitelný text nedoplňuj z paměti, ani když knihu poznáváš.
 - Zachovej českou diakritiku.
 - autor a nakladatel: když na hřbetu nejsou nebo nejdou přečíst, dej null. Nakladatele uveď i podle čitelného loga s názvem.
 - jistota: "precteno", když je název i autor celý čitelný. "castecne", když je kterákoli část nejistá, useknutá nebo odhadnutá.
-- Knihu, u které nepřečteš ani název, do seznamu nedávej a započítej ji do necitelnych.
+- Neuseknutou knihu z hlavní řady, u které nepřečteš ani název, do seznamu nedávej a započítej ji do necitelnych.
 - Každou fyzickou knihu uveď jednou.
-- upozorneni: jen to, co na fotce opravdu je (zakryté knihy, hřbet otočený dozadu, druhá řada vzadu, rozmazaná fotka).`;
-const UPOZORNENI = ['zakryte', 'hrbetem_dozadu', 'druha_rada', 'rozmazane'];
+- upozorneni: jen to, co se opravdu týká hlavní řady (zakryté knihy, hřbet otočený dozadu, rozmazaná fotka).`;
+const UPOZORNENI = ['zakryte', 'hrbetem_dozadu', 'rozmazane']; // starší záznamy v databázi můžou mít i druha_rada, appka ji neukazuje
 const textNeboNull = { anyOf: [{ type: 'string' }, { type: 'null' }] };
 export const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['knihy', 'necitelnych', 'upozorneni'],

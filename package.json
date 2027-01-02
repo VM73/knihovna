@@ -9,7 +9,7 @@
     "test:sql": "node --test tests/sql.test.mjs tests/sql002.test.mjs tests/funkce.test.mjs tests/klient.test.mjs",
     "serve": "node tests/serve.mjs",
     "test:chrome": "playwright test --project=\"Pixel 7\" --project=\"w320\" --project=\"w390\" --project=\"w768\" --project=\"w1280\"",
-    "test:iphone": "playwright test --project=\"iPhone 13\""
+    "test:iphone": "playwright test --workers=1 --project=\"iPhone 13\" --project=\"iPhone 14 Pro Max\""
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",

@@ -100,11 +100,11 @@ function odeber(t, id) { S[t] = S[t].filter(function (x) { return x.id !== id; }
 document.addEventListener('visibilitychange', async function () {
   if (document.visibilityState !== 'visible') Skener.vypni();
   if (document.visibilityState !== 'visible' || stavAppky !== 'bezi' || Date.now() - nactenoV < 30000) return;
-  try { await nactiData(); if (!F && !$('dialog') && !zalohaSoubor && !location.hash.startsWith('#/pridat')) render(); } catch (e) { log('obnovení dat: ' + e.message); }
+  try { await nactiData(); if (!F && !$('dialog') && !zalohaSoubor && !/^#\/(pridat|filtr|presun)/.test(location.hash)) render(); } catch (e) { log('obnovení dat: ' + e.message); }
 });
 
 function poOdhlaseni() {
-  Knihovny.zapomen(); Fotka.zapomen(); C = Z = null;
+  Knihovny.zapomen(); Fotka.zapomen(); C = Z = null; zapomenSeznam();
   S = prazdnaData(); F = null; zalohaSoubor = null; upravaMist = false; stavAppky = 'prihlaseni';
   zavriDialogy();
   history.replaceState(null, '', '#/');
@@ -122,10 +122,6 @@ function nazevVyberu() {
   const v = vyber();
   return v.misto ? umisteni({ misto_id: v.misto, mistnost_id: v.mistnost }) : 'Všechna místa';
 }
-function vybraneKnihy() {
-  const v = vyber();
-  return S.knihy.filter(function (k) { return (!v.misto || k.misto_id === v.misto) && (!v.mistnost || k.mistnost_id === v.mistnost); });
-}
 
 /* ---------- Kostra ---------- */
 function hlavni(aktivni, obsah) {
@@ -140,13 +136,16 @@ function podstranka(nadpis, zpet, obsah, vpravo) {
 function jednoducha(obsah) { app.innerHTML = '<header class="zahlavi"><div class="radek"><h1>Knihovna</h1></div></header><main>' + obsah + '</main>'; }
 
 const TRASY = [
-  [/^#\/$/, vKnihy], [/^#\/pridat$/, vSken], [/^#\/pridat\/rucne$/, function () { vFormular(null); }],
+  [/^#\/$/, vKnihy], [/^#\/filtr$/, vFiltr], [/^#\/presun$/, vPresun], [/^#\/pridat$/, vSken], [/^#\/pridat\/rucne$/, function () { vFormular(null); }],
   [/^#\/pridat\/vydani$/, vVydani], [/^#\/pridat\/kniha$/, function () { if (P) vFormular(null, false, P); else jdi('#/pridat'); }], [/^#\/prodej$/, vProdej], [/^#\/mista$/, vMista], [/^#\/nastaveni$/, vNastaveni],
   [/^#\/pridat\/police$/, vCteni], [/^#\/police\/([^/]+)$/, vPolice], [/^#\/kniha\/([^/]+)\/vydani$/, function (id) { if (P && P.knihaId === id) vVydani(); else jdi('#/kniha/' + id); }],
   [/^#\/kniha\/([^/]+)$/, vDetail], [/^#\/kniha\/([^/]+)\/uprava$/, function (id) { vFormular(id, false, P && P.knihaId === id ? P : null); }], [/^#\/kniha\/([^/]+)\/presun$/, function (id) { vFormular(id, true); }]
 ];
 function render() {
   F = null;
+  if (location.hash !== '#/filtr') G = null;
+  if (location.hash !== '#/presun') M = null;
+  if (!/^(#\/(presun)?)?$/.test(location.hash)) V = null; // výběr končí odchodem ze seznamu
   if (!/^#\/(pridat\/(vydani|kniha)|kniha\/[^/]+\/(vydani|uprava))$/.test(location.hash)) P = null; // hledání, od kterého uživatel odešel, už nic neotevře
   if (stavAppky === 'bezi' && location.hash.startsWith('#/pridat')) Skener.pauza(); else Skener.vypni();
   if (stavAppky === 'nacitam') return jednoducha('<p class="prazdno vedlejsi">Načítám…</p>');
@@ -173,6 +172,8 @@ addEventListener('hashchange', async function (e) {
   }
   zalohaSoubor = null; upravaMist = false;
   render(); scrollTo(0, 0);
+  const z = new URL(e.oldURL).hash.match(/^#\/kniha\/([^/]+)$/), radek = z && location.hash === '#/' && $('#seznam a[href="#/kniha/' + z[1] + '"]');
+  if (radek) radek.scrollIntoView({ block: 'center' }); // zpátky na knihu, ze které se uživatel vrací
 });
 addEventListener('beforeunload', function (e) { if (F && spinavy()) e.preventDefault(); });
 
@@ -212,15 +213,7 @@ async function start() {
   if (stavAppky === 'bezi' && S.skeny) Fotka.uklid(S.skeny);
 }
 
-/* ---------- Knihy (hledání, filtry a police přijdou v bodě 4 plánu) ---------- */
-function vKnihy() {
-  if (!S.mista.length) return hlavni('Knihy', '<div class="karta prazdno"><h2>Začni místem</h2><p>Nejdřív založ místo, kde knihy máte, třeba Doma.</p><a class="tl hlavni" href="#/mista">Přidat místo</a></div>');
-  const knihy = vybraneKnihy().sort(function (a, b) { return K.podle(a.nazev, b.nazev); });
-  if (!knihy.length) return hlavni('Knihy', '<div class="karta prazdno"><h2>Zatím tu nejsou knihy</h2><a class="tl hlavni" href="#/pridat">Přidat knihu</a></div>');
-  hlavni('Knihy', '<h2 id="pocet">' + K.knih(knihy.length) + '</h2><div class="karta" id="seznam">' + knihy.map(function (k) {
-    return '<a class="kniha" href="#/kniha/' + h(k.id) + '"><p class="nazev">' + h(k.nazev) + '</p>' + (k.autor ? '<p class="vedlejsi">' + h(k.autor) + '</p>' : '') + '<p class="vedlejsi mensi">' + h(umisteni(k)) + '</p></a>';
-  }).join('') + '</div>');
-}
+/* ---------- Prodej (seznam knih je v seznam.js) ---------- */
 function vProdej() { hlavni('Prodej', '<div class="karta prazdno"><h2>Prodej přijde později</h2><p class="vedlejsi">Tady půjde vybrat knihy na prodej a vyexportovat je.</p></div>'); }
 
 /* ---------- Detail ---------- */
@@ -282,7 +275,8 @@ function zmenaUmisteni(e) { // společné pro formulář i skener
   if (e.type === 'change' && e.target.name === 'misto_id') frm.mistnost_id.innerHTML = moznosti(mistnostiMista(frm.misto_id.value), null, 'Bez místnosti');
   if (e.type === 'change' || e.target.name === 'regal' || e.target.name === 'police') nabidky();
   ['misto_id', 'mistnost_id', 'regal', 'police'].forEach(function (p) { u[p] = K.text(frm[p].value); });
-  const kde = $('#kde'), text = umisteni(u);
+  const kde = $('#kde'), text = umisteni(u), pozor = $('#bez-mistnosti');
+  if (pozor && pozor.textContent !== textBezMistnosti(u)) pozor.textContent = textBezMistnosti(u);
   if (kde && kde.textContent !== text) kde.textContent = text; // přepsání mezi stiskem a puštěním by klepnutí na řádek zahodilo
   return u;
 }
@@ -557,7 +551,7 @@ function vMista() {
     '<p class="err" id="chyba" role="alert"></p><button class="tl' + (S.mista.length ? '' : ' hlavni') + '" data-akce="pridejMisto">Přidat místo</button>',
   S.mista.length ? '<button class="text" data-akce="upravMista">' + (upravaMist ? 'Hotovo' : 'Upravit') + '</button>' : '');
   app.querySelectorAll('input[name=misto]').forEach(function (i) {
-    i.onchange = function () { pamet('misto', { misto: i.dataset.misto || null, mistnost: i.dataset.mistnost || null }); };
+    i.onchange = function () { nastavMisto(i.dataset.misto, i.dataset.mistnost); };
     i.closest('label').onclick = function (e) { if (e.target === i) setTimeout(function () { jdi('#/'); }, 0); }; // klepnutí vybere a vrátí se, šipky jen vybírají
   });
 }
@@ -642,6 +636,8 @@ async function ulozZalohu() {
 /* ---------- Ovládání ---------- */
 const AKCE = {
   odhlasit: function (el) { el.disabled = true; odhlasit(); }, znovu: function () { location.reload(); },
+  zrusFiltr: zrusFiltr, zrusVse: zrusVse, prepniFiltr: prepniFiltr, vymazFiltr: vymazFiltr,
+  rezimVyberu: function () { V = V ? null : new Set(); ukazSeznam(); }, vyberVse: vyberVse, zrusVyber: function () { V = new Set(); ukazSeznam(); }, presunVybrane: function () { jdi('#/presun'); },
   skenuj: skenuj, vyberVydani: vyberVydani, hledejZnovu: hledejZnovu, najdiUdaje: najdiUdaje,
   ctiZnovu: ctiZnovu, otevriZahozeny: otevriZahozeny, obnovPolici: obnovPolici, prectiZnovu: prectiZnovu, zahodPolici: zahodPolici, zvetsi: zvetsi,
   upravRadek: upravRadek, radekOk: radekOk, volbaRadku: volbaRadku, pridejRadek: pridejRadek,

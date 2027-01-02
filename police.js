@@ -6,7 +6,7 @@ const CENA_CTENI = 'Nové čtení se platí zvlášť, asi 0,50 Kč.';
 const VYPRSI_MS = 5 * 60000; // stejně jako v sql/002_fotka_police.sql
 const UPOZORNENI = {
   zakryte: 'Některé knihy jsou zakryté. Odkryj je a dofoť.', hrbetem_dozadu: 'Některé knihy jsou hřbetem dozadu. Otoč je a dofoť.',
-  druha_rada: 'Vzadu je nejspíš druhá řada knih. Vyfoť ji zvlášť.', rozmazane: 'Fotka je rozmazaná. Zkontroluj názvy, nebo vyfoť polici znovu.',
+  rozmazane: 'Fotka je rozmazaná. Zkontroluj názvy, nebo vyfoť polici znovu.',
   jine_medium: 'Na polici jsou i gramodesky, CD nebo DVD. Do seznamu nepatří.'
 };
 // znovu = opakování je nové placené čtení
@@ -22,12 +22,18 @@ function stavSkenu(s) { return s.stav === 'cte' && Date.now() - new Date(s.rezer
 function vstupFotky(text, trida) { return '<label class="tl foto ' + (trida || '') + '">' + text + '<input type="file" accept="image/jpeg,image/png" data-foto aria-label="' + text + '"></label>'; }
 function kartaPolice() { // první na obrazovce Přidat; výběr umístění v ní platí i pro skener a ISBN
   const otevrene = S.skeny.filter(function (s) { return !['ulozeno', 'zruseno'].includes(s.stav); }).sort(function (a, b) { return a.vytvoreno < b.vytvoreno ? 1 : -1; });
-  return '<div class="karta vnitrek"><h2>Fotka police</h2><p>Vyfoť jednu polici zblízka a zepředu, ať jdou přečíst hřbety.</p>' + umisteniSbalene(vychoziUmisteni(), true) + vstupFotky('Vyfotit polici', 'hlavni') + '</div>' +
+  return '<div class="karta vnitrek"><h2>Fotka police</h2><p>Vyfoť jednu polici zblízka a zepředu, ať jdou přečíst hřbety.</p>' + umisteniSbalene(vychoziUmisteni(), true) + bezMistnosti(vychoziUmisteni()) + vstupFotky('Vyfotit polici', 'hlavni') + '</div>' +
     (otevrene.length ? '<div class="karta" id="rozpracovane"><h2 class="nadpis-karty">Rozpracované police</h2>' + otevrene.map(function (s) {
       const stav = stavSkenu(s);
       return '<a class="kniha" href="#/police/' + h(s.id) + '"><p>' + h(umisteni(s) || 'Bez umístění') + '</p><p class="vedlejsi mensi">' + (stav === 'kontrola' ? K.knih(s.knihy.length) + ' ke kontrole' : stav === 'cte' ? 'Čte se' : 'Čtení se nepovedlo') + ', ' + datum(s.vytvoreno) + '</p></a>';
     }).join('') + '</div>' : '');
 }
+// Upozornění před focením i uložením. Text podle toho, jestli je z čeho vybírat.
+function textBezMistnosti(u) {
+  if (u.mistnost_id) return '';
+  return mistnostiMista(u.misto_id).length ? 'Není vybraná místnost. Vyber ji v umístění.' : podleId('mista', u.misto_id).nazev + ' zatím nemá žádnou místnost. Přidej ji v záhlaví u výběru místa.';
+}
+function bezMistnosti(u) { return '<p class="err" id="bez-mistnosti" role="status">' + h(textBezMistnosti(u)) + '</p>'; }
 function umisteniZFormulare() { const d = precti($('#frm')).data; return { misto_id: d.misto_id, mistnost_id: d.mistnost_id, regal: d.regal, police: d.police }; }
 document.addEventListener('change', function (e) {
   if (!e.target.matches('input[data-foto]') || !e.target.files[0]) return;
@@ -116,8 +122,8 @@ function vPolice(id) {
       upraveno: s.upraveno, spinavy: !mistoJe, fronta: Promise.resolve(true), bezOdpovedi: [], nahled: null };
   }
   const z = Z, dofotit = s.upozorneni.map(function (u) { return UPOZORNENI[u]; }).filter(Boolean);
-  if (s.necitelnych) dofotit.unshift(K.pocet(s.necitelnych, 'kniha nešla', 'knihy nešly', 'knih nešlo') + ' přečíst. ' + (s.necitelnych === 1 ? 'Doplň ji, nebo ji' : 'Doplň je, nebo je') + ' dofoť zblízka.');
-  podstranka('Kontrola police', '#/pridat', '<form id="frm" novalidate><div class="nahled" id="nahled" hidden><img alt="Vyfocená police" data-akce="zvetsi"></div>' + umisteniSbalene(z.umisteni) +
+  if (s.necitelnych) dofotit.unshift(K.pocet(s.necitelnych, 'kniha z této řady nejde', 'knihy z této řady nejdou', 'knih z této řady nejde') + ' přečíst. Doplň ' + (s.necitelnych === 1 ? 'ji' : 'je') + ' ručně.');
+  podstranka('Kontrola police', '#/pridat', '<form id="frm" novalidate><div class="nahled" id="nahled" hidden><img alt="Vyfocená police" data-akce="zvetsi"></div>' + umisteniSbalene(z.umisteni) + bezMistnosti(z.umisteni) +
     (dofotit.length ? '<div class="karta vnitrek nejiste" id="upozorneni">' + dofotit.map(function (t) { return '<p>' + h(t) + '</p>'; }).join('') + '</div>' : '') +
     '<div id="radky"></div><button type="button" class="tl" data-akce="pridejRadek">Doplnit knihu</button>' + vstupFotky('Dofotit další část police') +
     '<button type="button" class="tl pozor" data-akce="zahodPolici" data-id="' + h(id) + '">Zahodit seznam</button>' +
@@ -277,6 +283,9 @@ async function ulozPolici(z) {
       return chyba('Vyber, co s ' + (rozhodnout.length === 1 ? 'knihou, kterou' : 'knihami, které') + ' už máte.');
     }
     if (nejiste.length && !await potvrd('Uložit i nejisté?', K.pocet(nejiste.length, 'kniha je přečtená', 'knihy jsou přečtené', 'knih je přečtených') + ' jen částečně.', 'Uložit', 'Zpět ke kontrole')) return;
+    if (Z !== z) return;
+    const nove = r.filter(function (x) { return x.akce === 'nova' || !x.akce; }).length; // další kusy a přeskočené umístění nemění
+    if (nove && !z.umisteni.mistnost_id && !await potvrd('Uložit bez místnosti?', K.pocet(nove, 'kniha se uloží', 'knihy se uloží', 'knih se uloží') + ' jen sem: ' + umisteni(z.umisteni) + '.', 'Uložit bez místnosti', 'Zpět')) return;
     if (Z !== z) return;
     z.knihy.forEach(function (k) { if (!k.akce) k.akce = 'nova'; });
     if (!await zapisSeznam(z, true)) return;

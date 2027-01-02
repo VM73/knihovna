@@ -125,7 +125,9 @@ export async function mockSupabase(page, { pristup = true, skeny = true, server 
     if (t === 'clenove' && m !== 'GET') return chyba(403, '42501', 'permission denied for table clenove');
 
     const filtry = [...url.searchParams].filter(([, v]) => v.startsWith('eq.')).map(([k, v]) => [k, v.slice(3)]);
-    const vyhovuje = (r) => filtry.every(([k, v]) => String(r[k]) === v);
+    const seznamy = [...url.searchParams].filter(([, v]) => v.startsWith('in.(')).map(([k, v]) => [k, v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, ''))]);
+    const nebo = url.searchParams.get('or') && [...url.searchParams.get('or').matchAll(/and\(id\.eq\.([^,]+),upraveno\.eq\."([^"]+)"\)/g)].map((x) => x[1] + x[2]);
+    const vyhovuje = (r) => (!nebo || nebo.includes(r.id + r.upraveno)) && filtry.every(([k, v]) => String(r[k]) === v) && seznamy.every(([k, v]) => v.includes(String(r[k])));
     if (m === 'GET') {
       const radky = pristup ? store[t].filter(vyhovuje) : [];
       const razeni = (url.searchParams.get('order') || '').split('.')[0];
@@ -158,7 +160,7 @@ export async function mockSupabase(page, { pristup = true, skeny = true, server 
       store[t].push(...nove); rest.zapisy.push({ m, t, data: b });
       return hotovo(201, nove);
     }
-    if (!filtry.length) return chyba(400, '21000', 'UPDATE/DELETE requires a WHERE clause');
+    if (!filtry.length && !seznamy.length && !nebo) return chyba(400, '21000', 'UPDATE/DELETE requires a WHERE clause');
     const cil = store[t].filter(vyhovuje);
     if (m === 'PATCH') {
       const b = req.postDataJSON();

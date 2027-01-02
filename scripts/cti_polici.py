@@ -35,21 +35,22 @@ MAX_HRANA = 2576  # dokumentace: modely 4.7 a novější
 MAX_TOKENU_OBRAZKU = 4784
 MAX_VYSTUP = 16000
 
-PROMPT = """Na fotce je police s knihami. Přepiš knihy podle textu na hřbetech, zleva doprava, potom knihy položené naležato.
+PROMPT = """Na fotce je police s knihami. Přepiš knihy z hlavní řady, tedy z řady vpředu na jedné focené polici, podle textu na hřbetech, zleva doprava, potom knihy položené naležato vpředu na téže polici.
 
 Pravidla:
+- Zadní řadu, knihy ze sousedních polic a knihy useknuté okrajem fotky vynech: nedávej je do seznamu, nepočítej je do necitelnych a nehlas je.
+- Jediná výjimka: částečně useknutá kniha z hlavní řady, u které jde přečíst název, do seznamu patří s jistotou "castecne".
 - Piš jen to, co na hřbetu opravdu vidíš. Chybějící nebo nečitelný text nedoplňuj z paměti, ani když knihu poznáváš.
 - Zachovej českou diakritiku.
 - autor a nakladatel: když na hřbetu nejsou nebo nejdou přečíst, dej null. Nakladatele uveď i podle čitelného loga s názvem.
 - jistota: "precteno", když je název i autor celý čitelný. "castecne", když je kterákoli část nejistá, useknutá nebo odhadnutá.
-- Knihu, u které nepřečteš ani název, do seznamu nedávej a započítej ji do necitelnych.
+- Neuseknutou knihu z hlavní řady, u které nepřečteš ani název, do seznamu nedávej a započítej ji do necitelnych.
 - Každou fyzickou knihu uveď jednou.
-- upozorneni: jen to, co na fotce opravdu je (zakryté knihy, hřbet otočený dozadu, druhá řada vzadu, rozmazaná fotka)."""
+- upozorneni: jen to, co se opravdu týká hlavní řady (zakryté knihy, hřbet otočený dozadu, rozmazaná fotka)."""
 
-# NEOTESTOVÁNO. Pravidla pro etapu 4, zatím se do PROMPT nepřidávají (změna promptu znamená nové placené volání).
-# Druhé pravidlo potřebuje i novou hodnotu "jine_medium" ve SCHEMA (upozorneni).
-PRAVIDLA_ETAPA4 = """- Ber jen knihy z focené police. Knihu, která do záběru zasahuje useknutá ze sousední police, vynech a nepočítej ji ani do necitelnych.
-- Gramodesky, CD a DVD nedávej mezi knihy ani do necitelnych. Když na fotce jsou, přidej do upozorneni hodnotu "jine_medium"."""
+# NEOTESTOVÁNO. Pravidlo pro etapu 4, zatím se do PROMPT nepřidává (změna promptu znamená nové placené volání).
+# Potřebuje i novou hodnotu "jine_medium" ve SCHEMA (upozorneni).
+PRAVIDLA_ETAPA4 = """- Gramodesky, CD a DVD nedávej mezi knihy ani do necitelnych. Když na fotce jsou, přidej do upozorneni hodnotu "jine_medium"."""
 
 
 def text_nebo_null():
@@ -78,7 +79,7 @@ SCHEMA = {
         "necitelnych": {"type": "integer"},
         "upozorneni": {
             "type": "array",
-            "items": {"type": "string", "enum": ["zakryte", "hrbetem_dozadu", "druha_rada", "rozmazane"]},
+            "items": {"type": "string", "enum": ["zakryte", "hrbetem_dozadu", "rozmazane"]},
         },
     },
 }

@@ -71,6 +71,27 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-
 .kniha .nazev { font-size: 20px; }
 .kniha .mensi, .mensi { font-size: 15px; }
 
+/* Seznam: hledání, filtry, výběr */
+.kniha > span, .kniha.vyber > span > span { display: block; overflow-wrap: anywhere; }
+.hledani { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.hledani .tl { width: auto; }
+.hledani input { width: 100%; min-width: 0; min-height: 50px; padding: 0 12px; border: 1px solid var(--ram); border-radius: 8px; background: var(--karta); color: var(--text); font: inherit; appearance: none; }
+.hledani input::placeholder { color: var(--vedlejsi); opacity: 1; }
+#filtry:empty { display: none; }
+.nad-seznamem { display: flex; align-items: center; gap: 4px; }
+.vedle.uzsi { grid-template-columns: auto minmax(0, 1fr); }
+.vedle.uzsi .tl { width: 100%; }
+#nalezeno { flex: 1 0 auto; }
+#pocet { font: 600 21px/1.15 'EB Garamond', Georgia, serif; }
+.nad-seznamem select { min-height: 44px; min-width: 0; text-overflow: ellipsis; padding: 0 6px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; }
+.nad-seznamem .text, .stitky .zrusit { min-height: 44px; min-width: 44px; padding: 0 6px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; cursor: pointer; }
+#seznam .kniha { content-visibility: auto; contain-intrinsic-size: auto 90px; }
+.kniha.vyber { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.kniha.vyber > span { flex: 1; min-width: 0; }
+.kniha.vyber input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--kuze); }
+.kniha.vyber:has(input:checked) { background: var(--vybrano); }
+details ul { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+
 /* Přidání podle ISBN */
 video { display: block; width: 100%; max-height: 45vh; object-fit: cover; border-radius: 8px; background: #24150D; }
 button.kniha { width: 100%; display: grid; gap: 2px; border-width: 0 0 1px; background: none; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }

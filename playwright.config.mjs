@@ -16,6 +16,8 @@ export default defineConfig({
   projects: [
     // Víc WebKitů najednou se na Windows navzájem zasekává při stahování souborů (1 prohlížeč 59 z 59, dva a víc skoro nic)
     { name: 'iPhone 13', workers: 1, use: { ...devices['iPhone 13'] } },
+    // Appka na ploše přes celý displej. Výřez nahoře WebKit v testu neumí, zkouší ho vyrez.spec.mjs v Chromu.
+    { name: 'iPhone 14 Pro Max', workers: 1, testIgnore: bezPrihlaseni, use: { ...devices['iPhone 14 Pro Max'], viewport: { width: 430, height: 932 } } },
     { name: 'Pixel 7', testIgnore: bezPrihlaseni, use: { ...devices['Pixel 7'], channel: 'chrome' } },
     ...[320, 390, 768, 1280].map(sirka)
   ]

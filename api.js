@@ -1,5 +1,5 @@
 /* Diagnostika, přihlášení a data. Publishable klíč je veřejný, data chrání RLS (sql/001_init.sql). */
-const VERZE = 5; // zvyšuj spolu s CACHE v sw.js
+const VERZE = 6; // zvyšuj spolu s CACHE v sw.js
 const Q = new URLSearchParams(location.search);
 const DEBUG = Q.get('debug') === '1';
 const DEMO = Q.get('demo') === '1'; // ?demo=1 = vymyšlené knihy jen v paměti, bez Supabase
@@ -157,6 +157,11 @@ const ApiSupabase = {
     if (upraveno) d = d.eq('upraveno', upraveno);
     return (await dotaz('update ' + t, d.select())).data[0] || null;
   },
+  // Stejná změna více řádků naráz. Každý má podmínku na vlastní původní upraveno: co mezitím změnil někdo jiný, zůstane a ve výsledku chybí.
+  zmenVic: async function (t, radky, data) {
+    return (await dotaz('update ' + radky.length + ' ' + t, db.from(t).update(data).or(radky.map(function (r) { return 'and(id.eq.' + r.id + ',upraveno.eq."' + r.upraveno + '")'; }).join(',')).select())).data;
+  },
+  radky: async function (t, id) { return (await dotaz('select ' + id.length + ' ' + t, db.from(t).select('*').in('id', id))).data; },
   smaz: async function (t, id, upraveno) {
     let d = db.from(t).delete().eq('id', id);
     if (upraveno) d = d.eq('upraveno', upraveno);
