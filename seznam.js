@@ -126,46 +126,126 @@ function prepniFiltr(el) {
 function vymazFiltr() { G = Object.assign({ misto: null, mistnost: null }, PRAZDNY_FILTR); prekresliFiltr('[data-akce=vymazFiltr]'); }
 
 /* ---------- Hromadný přesun ---------- */
+// M.cil obsahuje jen to, co se má změnit: pole v něm není = beze změny, null = vymazat.
+function spolecne(p) { // společná hodnota vybraných knih, null = všude prázdno, undefined = různé
+  const x = M.knihy[0][p] || null;
+  return M.knihy.every(function (k) { return (k[p] || null) === x; }) ? x : undefined;
+}
+function jinam(k, cil) { return !!cil.misto_id && k.misto_id !== cil.misto_id; }
+// Co se u knihy opravdu změní. Změna místa bez vybrané místnosti místnost vymaže, patří k původnímu místu.
+function zmenaKnihy(k, cil) {
+  const z = jinam(k, cil) ? { misto_id: cil.misto_id, mistnost_id: cil.mistnost_id || null } : {};
+  ['mistnost_id', 'regal', 'police'].forEach(function (p) { if (p in cil && (k[p] || null) !== cil[p]) z[p] = cil[p]; });
+  return z;
+}
+function jeTam(k, cil) { return !Object.keys(zmenaKnihy(k, cil)).length; }
+function coVymaze(knihy, cil) { // věty do formuláře i do potvrzení
+  const maz = function (p, popis, kde, proc) {
+    const n = knihy.filter(function (k) { const z = zmenaKnihy(k, cil); return (!kde || kde(k)) && k[p] && p in z && !z[p]; }).length;
+    return n && 'U ' + n + (n === 1 ? ' knihy' : ' knih') + ' se vymaže ' + popis + (proc || '') + '.';
+  };
+  return [maz('mistnost_id', 'místnost', function (k) { return jinam(k, cil); }, ', protože patří k původnímu místu'), maz('mistnost_id', 'místnost', function (k) { return !jinam(k, cil); }), maz('regal', 'regál'), maz('police', 'police')].filter(Boolean);
+}
+function popisCile(knihy, cil) {
+  const nazev = function (t, id) { return (podleId(t, id) || {}).nazev; }, pryc = knihy.filter(function (k) { return jinam(k, cil); }).length;
+  const text = function (p) { return !(p in cil) ? 'beze změny' : cil[p] || 'vymazat'; };
+  return ['Místo: ' + (pryc ? nazev('mista', cil.misto_id) : 'beze změny'),
+    'Místnost: ' + (cil.mistnost_id ? nazev('mistnosti', cil.mistnost_id) : 'mistnost_id' in cil ? 'vymazat' : !pryc ? 'beze změny' : pryc === knihy.length ? 'bez místnosti' : 'bez místnosti, u knih, které už tam jsou, beze změny'),
+    'Regál: ' + text('regal'), 'Police: ' + text('police')];
+}
+function nazvyCile(p, cil) { // už použité názvy tam, kam knihy půjdou
+  const misto = cil.misto_id || spolecne('misto_id'), r = 'mistnost_id' in cil ? cil.mistnost_id : cil.misto_id && M.knihy.some(function (k) { return jinam(k, cil); }) ? null : spolecne('mistnost_id');
+  const regal = p === 'police' && ('regal' in cil ? cil.regal : spolecne('regal'));
+  return misto ? K.nazvy(S.knihy.filter(function (k) { return k.misto_id === misto && (r === undefined || (k.mistnost_id || null) === r) && (!regal || K.klic(k.regal) === K.klic(regal)); }), p) : [];
+}
+function bezeZmeny(p, t) {
+  const x = spolecne(p);
+  return 'Beze změny (' + (x === undefined ? 'různé' : x === null ? 'nevyplněno' : t ? (podleId(t, x) || {}).nazev || 'neznámé' : x) + ')';
+}
+function volbyMistnosti(cil) {
+  const pryc = M.knihy.filter(function (k) { return jinam(k, cil); }), zustavaji = M.knihy.filter(function (k) { return !jinam(k, cil); }), misto = cil.misto_id || spolecne('misto_id');
+  const ted = pryc.length ? null : spolecne('mistnost_id');
+  return volby([['', !pryc.length ? bezeZmeny('mistnost_id', 'mistnosti') : zustavaji.length ? 'Přesunuté bez místnosti, ostatní beze změny' : 'Bez místnosti']]
+    .concat(misto ? mistnostiMista(misto).filter(function (r) { return r.id !== ted; }).map(function (r) { return [r.id, r.nazev]; }) : [])
+    .concat(zustavaji.some(function (k) { return k.mistnost_id; }) ? [['-', 'Vymazat místnost']] : []), cil.mistnost_id === null ? '-' : cil.mistnost_id);
+}
+function ukazCil() { // nabídky názvů, tlačítka Vymazat a věty o mazání
+  const frm = $('#frm'), cil = M.cil;
+  ['regal', 'police'].forEach(function (p) {
+    const maze = cil[p] === null, el = $('#n_' + p);
+    frm[p].placeholder = maze ? 'Vymaže se' : bezeZmeny(p);
+    const html = nazvyCile(p, cil).map(function (n) { return '<button type="button" data-akce="nabidka" data-pole="' + p + '" data-hodnota="' + h(n) + '" aria-pressed="' + (K.klic(n) === K.klic(frm[p].value)) + '">' + h(n) + '</button>'; }).join('') +
+      (maze || M.knihy.some(function (k) { return k[p]; }) ? '<button type="button" data-akce="vymazPole" data-pole="' + p + '" aria-pressed="' + maze + '">' + (p === 'regal' ? 'Vymazat regál' : 'Vymazat polici') + '</button>' : '');
+    if (el.dataset.html === html) return; // překreslení mezi stiskem a puštěním by klepnutí zahodilo
+    el.dataset.html = el.innerHTML = html;
+    el.hidden = !html;
+  });
+  const text = coVymaze(M.knihy, cil).join(' ');
+  if ($('#vymaze').textContent !== text) $('#vymaze').textContent = text;
+}
+function zmenaCile(e) {
+  const p = e.target.name, frm = $('#frm'), cil = M.cil, v = e.target.value;
+  if (!CIL.includes(p)) return;
+  if (p === 'misto_id') { delete cil.mistnost_id; if (v) cil.misto_id = v; else delete cil.misto_id; frm.mistnost_id.innerHTML = volbyMistnosti(cil); }
+  else if (p === 'mistnost_id') {
+    if (v === '-') cil.mistnost_id = null; else if (v) { cil.mistnost_id = v; cil.misto_id = podleId('mistnosti', v).misto_id; } // místnost určuje i místo, kdyby knihu mezitím někdo přesunul
+    else { delete cil.mistnost_id; if (!frm.misto_id.value) delete cil.misto_id; }
+  } else if (K.text(v)) cil[p] = K.text(v); else if (cil[p] !== null) delete cil[p]; // prázdné pole = beze změny, maže jen tlačítko Vymazat
+  $('#chyba').textContent = '';
+  ukazCil();
+}
+function vymazPole(el) {
+  const p = el.dataset.pole;
+  if (M.cil[p] === null) delete M.cil[p]; else { M.cil[p] = null; $('#frm')[p].value = ''; }
+  ukazCil(); $('[data-akce=vymazPole][data-pole=' + p + ']').focus({ preventScroll: true });
+}
 function vPresun() {
   if (!V || !V.size) return jdi('#/');
-  if (!M) M = { knihy: S.knihy.filter(function (k) { return V.has(k.id); }), zprava: '' };
+  if (!M) M = { knihy: S.knihy.filter(function (k) { return V.has(k.id); }), zprava: '', cil: {} };
   if (!M.knihy.length) { V = null; return jdi('#/'); }
-  // Předvyplní se jen to, co mají všechny vybrané knihy společné
-  const p0 = M.knihy[0], stejne = function (p) { return M.knihy.every(function (k) { return (k[p] || null) === (p0[p] || null); }); }, u = M.cil || { misto_id: p0.misto_id };
-  if (!M.cil && stejne('misto_id') && stejne('mistnost_id')) {
-    u.mistnost_id = p0.mistnost_id;
-    if (stejne('regal')) { u.regal = p0.regal; if (stejne('police')) u.police = p0.police; }
-  }
+  const cil = M.cil, misto = spolecne('misto_id');
+  if (cil.misto_id && !podleId('mista', cil.misto_id)) { delete cil.misto_id; delete cil.mistnost_id; } // smazané jinde
+  if (cil.mistnost_id && !podleId('mistnosti', cil.mistnost_id)) delete cil.mistnost_id;
   podstranka('Přesunout ' + K.pocet(M.knihy.length, 'knihu', 'knihy', 'knih'), '#/', '<form id="frm" novalidate>' + (M.zprava ? '<div class="karta vnitrek konflikt" role="alert" id="zprava">' + M.zprava + '</div>' : '') +
-    '<div class="karta vnitrek"><h2>Kam</h2><p id="kde">' + h(umisteni(u)) + '</p>' + poleUmisteni(u) + '<p class="vedlejsi mensi">Všechny vybrané knihy dostanou přesně tohle umístění. Prázdné pole se u nich vymaže.</p></div>' +
+    '<div class="karta vnitrek presun"><h2>Kam</h2><p class="vedlejsi mensi">Změní se jen to, co tady vybereš.</p>' +
+    '<div class="pole"><label for="f_misto_id">Místo</label><select id="f_misto_id" name="misto_id">' + volby([['', bezeZmeny('misto_id', 'mista')]].concat(serad(S.mista).filter(function (m) { return m.id !== misto; }).map(function (m) { return [m.id, m.nazev]; })), cil.misto_id) + '</select></div>' +
+    '<div class="pole"><label for="f_mistnost_id">Místnost</label><select id="f_mistnost_id" name="mistnost_id">' + volbyMistnosti(cil) + '</select></div>' +
+    pole(['regal', 'Regál'], cil.regal) + '<div class="stitky" id="n_regal" hidden></div>' + pole(['police', 'Police'], cil.police) + '<div class="stitky" id="n_police" hidden></div>' +
+    '<p id="vymaze" role="status"></p></div>' +
     '<p class="err" id="chyba" role="alert"></p><button class="tl hlavni" id="presunout">Přesunout ' + K.pocet(M.knihy.length, 'knihu', 'knihy', 'knih') + '</button>' +
     '<details class="karta vnitrek"><summary>Vybrané knihy</summary><ul>' + M.knihy.map(function (k) { return '<li>' + h(k.nazev) + ' <span class="vedlejsi">(' + h(umisteni(k)) + ')</span></li>'; }).join('') + '</ul></details></form>');
-  nabidky();
+  ukazCil();
   const frm = $('#frm');
-  ['change', 'input'].forEach(function (x) { frm.addEventListener(x, zmenaUmisteni); });
+  ['change', 'input'].forEach(function (x) { frm.addEventListener(x, zmenaCile); });
   frm.addEventListener('submit', function (e) { e.preventDefault(); presun(M); });
 }
 const CIL = ['misto_id', 'mistnost_id', 'regal', 'police'];
-function jeTam(k, cil) { return CIL.every(function (p) { return (k[p] || null) === (cil[p] || null); }); }
 async function presun(m) {
-  const tl = $('#presunout'), d = precti($('#frm')).data, cil = {};
+  const tl = $('#presunout'), cil = Object.assign({}, m.cil);
   if (tl.disabled) return;
-  CIL.forEach(function (p) { cil[p] = d[p] || null; });
-  m.cil = cil; m.zprava = '';
-  const presunout = m.knihy.filter(function (k) { return !jeTam(k, cil); }), uzTam = m.knihy.length - presunout.length, kam = umisteni(cil);
+  ['regal', 'police'].forEach(function (p) { if (cil[p]) cil[p] = K.sjednot(cil[p], nazvyCile(p, cil)); }); // „regál 1“ se uloží jako existující „Regál 1“
+  if (!Object.keys(cil).length) { $('#chyba').textContent = 'Vyber, co se má změnit.'; return; }
+  const presunout = m.knihy.filter(function (k) { return !jeTam(k, cil); }), uzTam = m.knihy.length - presunout.length;
   if (!presunout.length) { $('#chyba').textContent = 'Všechny vybrané knihy už tam jsou.'; return; }
-  const prazdne = [!cil.mistnost_id && 'místnosti', !cil.regal && 'regálu', !cil.police && 'police'].filter(Boolean);
-  if (!await potvrd('Přesunout ' + K.pocet(presunout.length, 'knihu', 'knihy', 'knih') + '?', 'Kam: ' + kam + (prazdne.length ? ' (bez ' + prazdne.join(', ') + ')' : '') + '.' +
-    (uzTam ? ' ' + K.pocet(uzTam, 'vybraná kniha už tam je', 'vybrané knihy už tam jsou', 'vybraných knih už tam je') + '.' : ''), 'Přesunout')) return;
+  if (!await potvrd('Přesunout ' + K.pocet(presunout.length, 'knihu', 'knihy', 'knih') + '?', popisCile(m.knihy, cil).concat(coVymaze(presunout, cil),
+    uzTam ? K.pocet(uzTam, 'vybraná kniha už tam je', 'vybrané knihy už tam jsou', 'vybraných knih už tam je') + '.' : []).join('\n'), 'Přesunout')) return;
   if (M !== m) return;
-  tl.disabled = true; $('#chyba').textContent = '';
+  m.zprava = ''; tl.disabled = true; $('#chyba').textContent = '';
   const id = function (k) { return k.id; }, zbyva = new Map(presunout.map(function (k) { return [k.id, k]; })), jinde = [];
   let smazane = 0, chyba = '';
   try {
-    for (let i = 0; i < presunout.length; i += DAVKA_PRESUNU) {
-      tl.textContent = 'Přesouvám ' + Math.min(i + DAVKA_PRESUNU, presunout.length) + ' z ' + presunout.length + '…';
-      const davka = presunout.slice(i, i + DAVKA_PRESUNU);
-      const zmenene = await Api.zmenVic('knihy', davka, cil);
+    // Knihy, které místo mění, a ty, které v něm už jsou, mají jiný zápis. Co je beze změny, se neposílá.
+    const bezMista = Object.assign({}, cil); delete bezMista.misto_id;
+    const davky = [[true, Object.assign({}, cil, { mistnost_id: cil.mistnost_id || null })], [false, bezMista]].flatMap(function (x) {
+      const knihy = presunout.filter(function (k) { return jinam(k, cil) === x[0]; }), d = [];
+      for (let i = 0; i < knihy.length; i += DAVKA_PRESUNU) d.push([knihy.slice(i, i + DAVKA_PRESUNU), x[1]]);
+      return d;
+    });
+    let poslano = 0;
+    for (const x of davky) {
+      const davka = x[0];
+      tl.textContent = 'Přesouvám ' + (poslano += davka.length) + ' z ' + presunout.length + '…';
+      const zmenene = await Api.zmenVic('knihy', davka, x[1]);
       if (stavAppky !== 'bezi') return; // odhlášení
       zmenene.forEach(function (r) { nahrad('knihy', r); zbyva.delete(r.id); });
       const chybi = davka.map(id).filter(function (x) { return zbyva.has(x); });

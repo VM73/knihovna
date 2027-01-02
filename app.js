@@ -641,7 +641,7 @@ const AKCE = {
   skenuj: skenuj, vyberVydani: vyberVydani, hledejZnovu: hledejZnovu, najdiUdaje: najdiUdaje,
   ctiZnovu: ctiZnovu, otevriZahozeny: otevriZahozeny, obnovPolici: obnovPolici, prectiZnovu: prectiZnovu, zahodPolici: zahodPolici, zvetsi: zvetsi,
   upravRadek: upravRadek, radekOk: radekOk, volbaRadku: volbaRadku, pridejRadek: pridejRadek,
-  smazKnihu: smazKnihu, nabidka: nabidka, presto: presto, aktualni: function () { jdi('#/kniha/' + F.id); },
+  smazKnihu: smazKnihu, nabidka: nabidka, vymazPole: vymazPole, presto: presto, aktualni: function () { jdi('#/kniha/' + F.id); },
   pridejMisto: pridejMisto, pridejMistnost: pridejMistnost, prejmenuj: prejmenuj, smazMisto: smazMisto,
   upravMista: function () { upravaMist = !upravaMist; render(); }, zalohuj: zalohuj
 };

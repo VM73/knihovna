@@ -87,40 +87,120 @@ test('hromadný přesun: výběr přes hledání, všechny nalezené, počet a c
   await tl(page, 'Vybrat všechny (2)').click(); await expect(page.locator('#vybrano')).toHaveText('Vybráno: 3 knihy, z toho 1 mimo zobrazené'); await sirkaSedi(page);
   await tl(page, 'Přesunout').click(); await expect(page.getByRole('heading', { name: 'Přesunout 3 knihy' })).toBeVisible(); await sirkaSedi(page);
   await page.locator('#f_misto_id').selectOption({ label: 'Chalupa' }); await page.locator('#f_mistnost_id').selectOption({ label: 'Půda' }); await page.locator('#f_regal').fill('REGÁL 1');
-  await expect(page.locator('#kde')).toHaveText('Chalupa, Půda, REGÁL 1');
   await tl(page, 'Přesunout 3 knihy').click();
-  await expect(page.locator('dialog')).toContainText('Přesunout 2 knihy?'); await expect(page.locator('dialog')).toContainText('Kam: Chalupa, Půda, regál 1 (bez police). 1 vybraná kniha už tam je.');
+  await expect(page.locator('dialog h2')).toHaveText('Přesunout 2 knihy?');
+  await expect(page.locator('dialog p')).toHaveText('Místo: Chalupa Místnost: Půda Regál: regál 1 Police: beze změny 1 vybraná kniha už tam je.');
   await tl(page, 'Zrušit').click(); expect(rest.zapisy).toEqual([]);
-  await tl(page, 'Přesunout 3 knihy').click(); await page.locator('dialog').getByRole('button', { name: 'Přesunout' }).click();
+  await tl(page, 'Přesunout 3 knihy').click(); await potvrdit(page);
   await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 2 knihy'); await expect(tl(page, 'Vybrat')).toBeVisible(); await expect(page.locator('#hledat')).toHaveValue('ca');
-  expect(rest.zapisy).toEqual([{ m: 'PATCH', t: 'knihy', data: { misto_id: chata.id, mistnost_id: puda.id, regal: 'regál 1', police: null } }]);
-  expect(store.knihy.filter((k) => k.mistnost_id === puda.id).map((k) => k.cislo)).toEqual([1, 4, 12]);
+  expect(rest.zapisy).toEqual([{ m: 'PATCH', t: 'knihy', data: { misto_id: chata.id, mistnost_id: puda.id, regal: 'regál 1' } }]);
+  expect(store.knihy.filter((k) => k.mistnost_id === puda.id).map((k) => [k.cislo, k.police])).toEqual([[1, 'Police 1'], [4, null], [12, null]]);
+});
+
+const potvrdit = (page) => page.locator('dialog').getByRole('button', { name: 'Přesunout' }).click();
+const umisteni = (k) => [k.cislo, k.misto_id, k.mistnost_id, k.regal, k.police];
+async function kPresunu(page, nazvyKnih) {
+  await tl(page, 'Vybrat').click();
+  for (const n of nazvyKnih) await page.getByRole('checkbox', { name: n }).check();
+  await tl(page, 'Přesunout').click();
+}
+
+test('přesun: různé hodnoty jsou beze změny a neposílají se, bez volby se nic neuloží', async ({ page }) => {
+  const { store, rest } = await pripravena(page), pred = store.knihy.map(umisteni);
+  await kPresunu(page, ['Čáp a žába', 'Cesta za solí', 'Chmurné ráno']);
+  await expect(page.locator('#f_misto_id')).toHaveValue(''); await expect(page.locator('#f_misto_id option:checked')).toHaveText('Beze změny (Dům)');
+  await expect(page.locator('#f_mistnost_id option:checked')).toHaveText('Beze změny (různé)');
+  await expect(page.locator('#f_regal')).toHaveValue(''); await expect(page.locator('#f_regal')).toHaveAttribute('placeholder', 'Beze změny (různé)');
+  await tl(page, 'Přesunout 3 knihy').click(); await expect(page.locator('#chyba')).toHaveText('Vyber, co se má změnit.');
+  // Napsaný a zase smazaný text není vymazání
+  await page.locator('#f_regal').fill('X'); await page.locator('#f_regal').fill('');
+  await tl(page, 'Přesunout 3 knihy').click(); await expect(page.locator('#chyba')).toHaveText('Vyber, co se má změnit.'); await expect(page.locator('dialog')).toHaveCount(0);
+  await page.locator('#f_police').fill('Police 9'); await expect(page.locator('#vymaze')).toBeEmpty();
+  await tl(page, 'Přesunout 3 knihy').click(); await expect(page.locator('dialog p')).toHaveText('Místo: beze změny Místnost: beze změny Regál: beze změny Police: Police 9'); await potvrdit(page);
+  await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 3 knihy');
+  expect(rest.zapisy.map((z) => z.data)).toEqual([{ police: 'Police 9' }]);
+  expect(store.knihy.map(umisteni)).toEqual(pred.map((u, i) => (i < 3 ? [...u.slice(0, 4), 'Police 9'] : u)));
+});
+
+test('přesun: vymazat jde jen výslovně a potvrzení řekne u kolika knih', async ({ page }) => {
+  const { store, rest, dum } = await pripravena(page);
+  await kPresunu(page, ['Čáp a žába', 'Cesta za solí', 'Chmurné ráno', 'Dům bez oken']); await sirkaSedi(page);
+  await tl(page, 'Vymazat regál').click(); await expect(tl(page, 'Vymazat regál')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#f_regal')).toHaveAttribute('placeholder', 'Vymaže se');
+  await expect(page.locator('#vymaze')).toHaveText('U 3 knih se vymaže regál.');
+  await tl(page, 'Vymazat regál').click(); await expect(page.locator('#vymaze')).toBeEmpty(); // druhé klepnutí vrátí beze změny
+  await tl(page, 'Vymazat regál').click(); await page.locator('#f_regal').fill('Nový'); await expect(tl(page, 'Vymazat regál')).toHaveAttribute('aria-pressed', 'false'); // napsaný text má přednost
+  await tl(page, 'Vymazat regál').click(); await expect(page.locator('#f_regal')).toHaveValue('');
+  await tl(page, 'Vymazat polici').click(); await page.locator('#f_mistnost_id').selectOption({ label: 'Vymazat místnost' }); await sirkaSedi(page);
+  await tl(page, 'Přesunout 4 knihy').click(); await expect(page.locator('dialog h2')).toHaveText('Přesunout 3 knihy?');
+  await expect(page.locator('dialog p')).toHaveText('Místo: beze změny Místnost: vymazat Regál: vymazat Police: vymazat U 3 knih se vymaže místnost. U 3 knih se vymaže regál. U 2 knih se vymaže police. 1 vybraná kniha už tam je.');
+  await potvrdit(page); await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 3 knihy');
+  expect(rest.zapisy.map((z) => z.data)).toEqual([{ mistnost_id: null, regal: null, police: null }]);
+  expect(store.knihy.slice(0, 4).map(umisteni)).toEqual([1, 2, 3, 4].map((n) => [n, dum.id, null, null, null]));
+});
+
+test('přesun na jiné místo bez místnosti vymaže jen místnost a oznámí to, knihy na místě o ni nepřijdou', async ({ page }) => {
+  const { store, rest, chata, puda } = await pripravena(page);
+  await kPresunu(page, ['Čáp a žába', 'Chmurné ráno', 'Hvězdný prach']);
+  await page.locator('#f_misto_id').selectOption({ label: 'Chalupa' });
+  await expect(page.locator('#f_mistnost_id option:checked')).toHaveText('Přesunuté bez místnosti, ostatní beze změny');
+  await expect(page.locator('#vymaze')).toHaveText('U 2 knih se vymaže místnost, protože patří k původnímu místu.'); await sirkaSedi(page);
+  await page.locator('#f_police').fill('Police 5');
+  await tl(page, 'Přesunout 3 knihy').click();
+  await expect(page.locator('dialog p')).toHaveText('Místo: Chalupa Místnost: bez místnosti, u knih, které už tam jsou, beze změny Regál: beze změny Police: Police 5 U 2 knih se vymaže místnost, protože patří k původnímu místu.');
+  await potvrdit(page); await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 3 knihy');
+  expect(rest.zapisy.map((z) => z.data)).toEqual([{ misto_id: chata.id, mistnost_id: null, police: 'Police 5' }, { police: 'Police 5' }]);
+  expect(store.knihy.filter((k) => k.misto_id === chata.id).map(umisteni)).toEqual([[1, chata.id, null, 'Regál 1', 'Police 5'], [3, chata.id, null, 'Skříň', 'Police 5'], [12, chata.id, puda.id, 'regál 1', 'Police 5']]);
+});
+
+test('změna místnosti nechá regál i polici a neposílá je', async ({ page }) => {
+  const { store, rest, loznice, dum } = await pripravena(page);
+  await kPresunu(page, ['Čáp a žába', 'Cesta za solí']);
+  await expect(page.locator('#f_regal')).toHaveAttribute('placeholder', 'Beze změny (Regál 1)');
+  await page.locator('#f_mistnost_id').selectOption({ label: 'Ložnice' }); await expect(page.locator('#vymaze')).toBeEmpty();
+  await tl(page, 'Přesunout 2 knihy').click(); await expect(page.locator('dialog p')).toHaveText('Místo: beze změny Místnost: Ložnice Regál: beze změny Police: beze změny'); await potvrdit(page);
+  await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 2 knihy'); expect(rest.zapisy.map((z) => z.data)).toEqual([{ mistnost_id: loznice.id }]);
+  expect(store.knihy.slice(0, 2).map(umisteni)).toEqual([[1, dum.id, loznice.id, 'Regál 1', 'Police 1'], [2, dum.id, loznice.id, 'Regál 1', 'Police 2']]);
 });
 
 test('přesun nepřepíše změnu z jiného zařízení, smazanou knihu oznámí, podruhé jde potvrdit', async ({ page }) => {
-  const { store, rest, chata, loznice } = await pripravena(page);
+  const { store, rest, chata, loznice, puda } = await pripravena(page);
   await tl(page, 'Vybrat').click(); await tl(page, 'Vybrat všechny (5)').click(); await tl(page, 'Přesunout').click();
-  await page.locator('#f_misto_id').selectOption({ label: 'Chalupa' });
+  await page.locator('#f_misto_id').selectOption({ label: 'Chalupa' }); await tl(page, 'Vymazat regál').click();
   rest.pred = (s) => { Object.assign(s.knihy[0], { regal: 'Od druhého', mistnost_id: loznice.id, upraveno: cas(), upravil: UID2 }); s.knihy.splice(1, 1); };
-  const presun = async (n) => { await tl(page, 'Přesunout ' + n).click(); await page.locator('dialog').getByRole('button', { name: 'Přesunout' }).click(); };
+  const presun = async (n) => { await tl(page, 'Přesunout ' + n).click(); await potvrdit(page); };
   await presun('5 knih');
   await expect(page.locator('#zprava')).toContainText('Přesunuto: 3 knihy.'); await expect(page.locator('#zprava')).toContainText('1 knihu mezitím někdo smazal');
   await expect(page.locator('#zprava')).toContainText('1 knihu mezitím změnil někdo jiný, proto se nepřesunula.'); await expect(page.locator('#zprava li')).toHaveText('Čáp a žába: Dům, Ložnice, Od druhého, Police 1');
   expect(store.knihy.find((k) => k.cislo === 1)).toMatchObject({ regal: 'Od druhého', mistnost_id: loznice.id }); await sirkaSedi(page);
+  await expect(page.locator('#f_misto_id option:checked')).toHaveText('Chalupa'); await expect(tl(page, 'Vymazat regál')).toHaveAttribute('aria-pressed', 'true'); // volba zůstala
+  await expect(page.locator('#vymaze')).toHaveText('U 1 knihy se vymaže místnost, protože patří k původnímu místu. U 1 knihy se vymaže regál.');
   await presun('1 knihu'); await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 1 kniha');
-  expect(store.knihy.map((k) => [k.misto_id, k.mistnost_id, k.regal])).toEqual(Array(4).fill([chata.id, null, null]));
+  expect(store.knihy.map(umisteni)).toEqual([[1, chata.id, null, null, 'Police 1'], [3, chata.id, null, null, null], [4, chata.id, null, null, null], [12, chata.id, puda.id, null, null]]);
+});
+
+test('konflikt: knihu, kterou druhý odvezl jinam, vybraná místnost po potvrzení vrátí na její místo', async ({ page }) => {
+  const { store, rest, dum, loznice, chata } = await pripravena(page);
+  await kPresunu(page, ['Čáp a žába']); await page.locator('#f_mistnost_id').selectOption({ label: 'Ložnice' });
+  rest.pred = (s) => Object.assign(s.knihy[0], { misto_id: chata.id, mistnost_id: null, upraveno: cas(), upravil: UID2 });
+  await tl(page, 'Přesunout 1 knihu').click(); await potvrdit(page);
+  await expect(page.locator('#zprava li')).toHaveText('Čáp a žába: Chalupa, Regál 1, Police 1'); await expect(page.locator('#f_misto_id option:checked')).toHaveText('Dům'); await expect(page.locator('#f_mistnost_id option:checked')).toHaveText('Ložnice');
+  await tl(page, 'Přesunout 1 knihu').click(); await potvrdit(page); await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 1 kniha');
+  expect(umisteni(store.knihy[0])).toEqual([1, dum.id, loznice.id, 'Regál 1', 'Police 1']);
 });
 
 test('výpadek při přesunu: výběr zůstane a další pokus dokončí i ztracenou odpověď', async ({ page }) => {
-  const { store, rest, chata } = await pripravena(page, (s, x) => { for (let i = 0; i < 70; i++) s.knihy.push(kniha(x.dum.id, 'Díl ' + i, { cislo: 100 + i })); });
+  const { store, rest, chata, puda } = await pripravena(page, (s, x) => { for (let i = 0; i < 70; i++) s.knihy.push(kniha(x.dum.id, 'Díl ' + i, { cislo: 100 + i, mistnost_id: x.obyvak.id, regal: 'Řada ' + i % 3, police: 'Dole' })); });
   await tl(page, 'Vybrat').click(); await tl(page, 'Vybrat všechny (75)').click(); await tl(page, 'Přesunout').click();
-  await page.locator('#f_misto_id').selectOption({ label: 'Chalupa' });
-  const presun = async () => { await tl(page, 'Přesunout 75 knih').click(); await page.locator('dialog').getByRole('button', { name: 'Přesunout' }).click(); };
-  rest.selhani['PATCH knihy'] = 'ztracena'; await presun();
-  await expect(page.locator('#zprava')).toContainText('Zbývá 75 knih, zkus to znovu.'); await expect(page.locator('#kde')).toHaveText('Chalupa');
+  await page.locator('#f_misto_id').selectOption({ label: 'Chalupa' }); await tl(page, 'Vymazat polici').click();
+  rest.selhani['PATCH knihy'] = 'ztracena';
+  await tl(page, 'Přesunout 75 knih').click(); await expect(page.locator('dialog')).toContainText('Přesunout 74 knih?'); await expect(page.locator('dialog')).toContainText('U 72 knih se vymaže police.'); await potvrdit(page);
+  await expect(page.locator('#zprava')).toContainText('Zbývá 74 knih, zkus to znovu.');
   expect(store.knihy.filter((k) => k.misto_id === chata.id && !k.mistnost_id).length).toBe(30);
-  rest.selhani = {}; await presun(); await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 75 knih');
-  expect(store.knihy.every((k) => k.misto_id === chata.id && !k.mistnost_id)).toBe(true);
+  // Hvězdný prach na Chalupě už je a nic se u něj nemění, v dalším pokusu proto chybí
+  rest.selhani = {}; await tl(page, 'Přesunout 74 knih').click(); await expect(page.locator('#f_misto_id option:checked')).toHaveText('Chalupa'); await expect(page.locator('dialog')).toContainText('U 72 knih se vymaže police.'); await potvrdit(page);
+  await expect(page.locator('#hlaska')).toHaveText('Přesunuto: 74 knih');
+  expect(store.knihy.every((k) => k.misto_id === chata.id && k.mistnost_id === (k.cislo === 12 ? puda.id : null) && !k.police)).toBe(true);
+  expect(store.knihy.filter((k) => k.cislo >= 100).every((k) => k.regal === 'Řada ' + (k.cislo - 100) % 3)).toBe(true); // regál zůstal
 });
 
 test('1000 knih: psaní, filtr a výběr jsou plynulé, návrat z detailu zůstane u knihy', async ({ page }) => {
