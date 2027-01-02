@@ -10,7 +10,8 @@ Kurz 21 Kč/$ je předpoklad z 1. 1. 2027. Čistý čas je podle časů sezení,
 | 4, fotka police, stavba, nasazení a oprava přihlášení (1. a 2. 1. 2027) | asi 43 min | předplatné; asi 173 tis. výstup, 19,6 mil. vstup (19,1 mil. z cache), ekvivalent asi 255 Kč | 0, v testech napodobeno | 0 min | migrace 002 a funkce `knihovna-cti-polici`, 0 Kč |
 | Verze 6: hlavní řada u fotky, hledání, filtry, hromadný přesun (2. 1. 2027) | asi 25 min | předplatné; asi 61 tis. výstup, 5,5 mil. vstup (5,2 mil. z cache), ekvivalent asi 90 Kč | 0, v testech napodobeno | 0 min | beze změny, bez migrace |
 | Verze 6, doplnění: přesun bez nechtěného mazání, nasazení webu, zkouška promptu (2. 1. 2027) | asi 20 min | předplatné; asi 35 tis. výstup, 4,5 mil. vstup (4,2 mil. z cache), ekvivalent asi 70 Kč | 6 volání Sonnet, **2,86 Kč** | 0 min | beze změny, funkce nenasazena |
-| **Celkem** | **asi 253 min** | **ekvivalent asi 940 Kč** | **5,86 Kč** | **0 Kč** | **0 Kč** |
+| Prompt pro fotku police: pravidlo o zadní řadě, zkouška, nasazení funkce (2. 1. 2027) | asi 5 min | předplatné; asi 15 tis. výstup, 2,3 mil. vstup (skoro vše z cache), ekvivalent asi 25 Kč | 4 volání Sonnet, **2,11 Kč** | 0 min | funkce `knihovna-cti-polici` verze 3, 0 Kč |
+| **Celkem** | **asi 258 min** | **ekvivalent asi 965 Kč** | **7,97 Kč** | **0 Kč** | **0 Kč** |
 
 Ekvivalent je podle ceníku Claude Opus 5.6 (vstup 4 $, zápis do cache 8 $, čtení z cache 0,20 $, výstup 20 $ za milion tokenů). Skutečně se platí jen předplatné.
 

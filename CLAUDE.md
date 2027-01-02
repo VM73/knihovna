@@ -14,7 +14,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Etapa 3, čárový kód, splněná 1. 1. 2027 (verze 3 na webu).** Vlastník přidal na iPhonu 10 skutečných knih, funguje i opsané desetimístné ISBN.
 - **Etapa 4, fotka police, splněná 2. 1. 2027 (verze 5 na webu).** Zkouška na iPhonu: 12 z 12 čitelných hřbetů přečteno správně a uloženo.
 - **Verze 6 je na webu od 2. 1. 2027 (`e5de2d7`):** hledání, filtry, řazení, hromadný přesun, upozornění na chybějící místnost. Bez migrace.
-- **Nový prompt (jen hlavní řada) NENÍ nasazený.** Zkouška 2. 1. 2027 neprošla, funkce `knihovna-cti-polici` zůstává ve verzi 2 se starým promptem. Prompt v repu (`jadro.ts`, `cti_polici.py`) je proto novější než nasazený: funkci nenasazovat, dokud se v chatu nerozhodne o promptu.
+- **Prompt „jen hlavní řada“ je nasazený od 2. 1. 2027:** funkce `knihovna-cti-polici` verze 3, shodná s repem, bez přihlášení vrací 401. Přes appku se skutečnou fotkou zatím neběžela.
 - **Migrace 002 běžela 1. 1. 2027 ručně v SQL Editoru**, proto není v historii migrací. Znovu ji nespouštět. Ověřeno čtením databáze.
 - **Edge Function `knihovna-cti-polici`** je nasazená s `verify_jwt = false`, secret `KNIHOVNA_ANTHROPIC_API_KEY` vložil vlastník.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
@@ -30,7 +30,9 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 ### Zkouška promptu „jen hlavní řada“ (2. 1. 2027)
 
-6 fotek z etapy 1, každá jednou, Sonnet 5.6, 2,86 Kč. Zadní řada je na 3 fotkách, sousední police s knihami na 4, aspoň jedno z toho na 5 ze 6.
+**Platné znění, 2. kolo:** přidané pravidlo, že knihy stojící za komínem ležatých knih nebo za opřenou knihou jsou zadní řada. 4 fotky, každá jednou, 2,11 Kč. Všech 49 povinných knih (15, 11, 12 a 11), nic navíc, zadní řada ani sousední police v seznamu nejsou. Na jedné fotce je o 1 nečitelnou víc, což chat přijal. Dvě fotky jen s hlavní řadou s tímhle zněním neběžely, v 1. kole byly v pořádku.
+
+**1. kolo, bez tohoto pravidla:** 6 fotek z etapy 1, každá jednou, Sonnet 5.6, 2,86 Kč. Zadní řada je na 3 fotkách, sousední police s knihami na 4, aspoň jedno z toho na 5 ze 6.
 
 - Splněno: všech 71 povinných knih hlavní řady je v seznamu, sousední police není v seznamu na žádné fotce, na dvou fotkách ze tří je zadní řada vynechaná.
 - **Nesplněno:** na fotce, kde je vpředu komín ležatých knih a slovník a za nimi stojí druhá řada, vypsal model 8 položek ze zadní řady (4 z nich gramodesky) a 5 dalších započítal do nečitelných. Na jedné další fotce vyšly 2 nečitelné místo 1, původ druhé není jasný.
@@ -57,7 +59,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Dotazy na Knihovny.cz:** nejvýš 20 na zařízení, než odpoví provozovatel. Knihy z fotek se do té doby ukládají bez doplněných údajů. Jdou po jednom s pauzou 0,7 s, po 403, 418 a 429 se appka na 30 minut odmlčí. Posledních 200 odpovědí je v zařízení, odhlášení je smaže, počítadlo ne.
 - **Klient Supabase ve funkci:** hlavička v `global.headers` musí být `Authorization` s velkým A. S malým přidá supabase-js pro auth vlastní, odejde `Bearer X, Bearer X` a `getUser` selže. Nastavení je jen v `klient.ts`, hlídá ho `tests/klient.test.mjs` skutečným klientem proti serveru, který zdvojenou hlavičku odmítne. Proč funkce odmítla přihlášení, je v jejím logu (krátká platnost tokenu, nebo kód z `getUser`).
 - **Obrazovka Přidat:** první je karta Fotka police, pod ní rozpracované police. Jediný výběr umístění je v té kartě a platí i pro skener a ISBN. Spuštěný skener appka sama odroluje do záběru.
-- **Fotka police čte jen hlavní řadu** vpředu na jedné polici. Zadní řada, sousední police a useknuté knihy se vynechají a nehlásí, výjimka je useknutá kniha z hlavní řady s čitelným názvem (`castecne`). Hodnotu `druha_rada` ze starších záznamů appka neukazuje.
+- **Fotka police čte jen hlavní řadu** vpředu na jedné polici. Zadní řada, sousední police a useknuté knihy se vynechají a nehlásí, výjimka je useknutá kniha z hlavní řady s čitelným názvem (`castecne`). Knihy stojící za komínem ležatých knih nebo za opřenou knihou jsou zadní řada, i když jdou přečíst. Hodnotu `druha_rada` ze starších záznamů appka neukazuje.
 - **Bez místnosti** appka u fotky police upozorní předem a uloží až po potvrzení.
 - **Seznam knih:** hledání, filtr i řazení běží jen v telefonu nad načtenými daty. Místo a místnost filtru jsou totéž co výběr v záhlaví. Hledání a filtr drží do zavření appky nebo odhlášení, řazení se pamatuje. Autor se řadí podle posledního slova před čárkou (příjmení).
 - **Hromadný přesun:** mění se jen to, co uživatel vybere, ostatní pole se neposílají. Prázdné nebo různé pole znamená „Beze změny“, maže jen výslovné „Vymazat“. Potvrzení vypíše všechna čtyři pole a u kolika knih se co vymaže. Změna místa bez místnosti místnost vymaže (patří k původnímu místu), regál a police zůstanou; knihy, které na cílovém místě už jsou, o místnost nepřijdou a mají vlastní zápis. Jde po 30 knihách a každá má podmínku na vlastní `upraveno`. Co mezitím změnil někdo jiný, se nepřesune a appka to ukáže.
@@ -79,7 +81,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 
 Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Čísla etap zůstávají.
 
-1. Rozhodnout v chatu, co s promptem pro zadní řadu (viz Zkouška promptu), potom případně nová zkouška a nasazení funkce.
+1. Fotka police s novým promptem na iPhonu, nejlíp police se zadní řadou.
 2. Hromadný přesun vyzkoušet na iPhonu na skutečných knihách.
 3. Zbytek etapy 2: pohled na police, náhradní obálky, správa žánrů, počítač.
 4. Etapa 5: prodej.

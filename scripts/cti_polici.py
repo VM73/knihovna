@@ -39,6 +39,7 @@ PROMPT = """Na fotce je police s knihami. Přepiš knihy z hlavní řady, tedy z
 
 Pravidla:
 - Zadní řadu, knihy ze sousedních polic a knihy useknuté okrajem fotky vynech: nedávej je do seznamu, nepočítej je do necitelnych a nehlas je.
+- Knihy stojící za komínem ležatých knih nebo za opřenou knihou jsou zadní řada, i když jdou jejich hřbety přečíst. Knihy stojící vedle komínu ve stejné hloubce patří do hlavní řady.
 - Jediná výjimka: částečně useknutá kniha z hlavní řady, u které jde přečíst název, do seznamu patří s jistotou "castecne".
 - Piš jen to, co na hřbetu opravdu vidíš. Chybějící nebo nečitelný text nedoplňuj z paměti, ani když knihu poznáváš.
 - Zachovej českou diakritiku.
