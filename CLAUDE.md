@@ -15,7 +15,7 @@ Rodinný soupis domácích knih: PWA na GitHub Pages, data v Supabase. Pravidla:
 - **Etapa 4, fotka police, splněná 2. 1. 2027 (verze 5 na webu).** Zkouška na iPhonu: 12 z 12 čitelných hřbetů přečteno správně a uloženo.
 - **Verze 6 je na webu od 2. 1. 2027 (`e5de2d7`):** hledání, filtry, řazení, hromadný přesun, upozornění na chybějící místnost. Bez migrace.
 - **Prompt „jen hlavní řada“ je nasazený od 2. 1. 2027:** funkce `knihovna-cti-polici` verze 3, shodná s repem, bez přihlášení vrací 401. Přes appku se skutečnou fotkou zatím neběžela.
-- **Verze 7 je hotová jen místně ve větvi `rozpracovano` (2. 1. 2027), bez pushe:** pohled Police, náhradní obálky, správa žánrů, filtr autor, nakladatel, jazyk a bez ISBN. Bez migrace, Edge Function beze změny. Na iPhonu neběžela.
+- **Verze 7 je na webu od 2. 1. 2027 (`1c63d6c`):** pohled Police, náhradní obálky, správa žánrů, filtr autor, nakladatel, jazyk a bez ISBN. Bez migrace, Edge Function beze změny. Na iPhonu neběžela.
 - **Migrace 002 běžela 1. 1. 2027 ručně v SQL Editoru**, proto není v historii migrací. Znovu ji nespouštět. Ověřeno čtením databáze.
 - **Edge Function `knihovna-cti-polici`** je nasazená s `verify_jwt = false`, secret `KNIHOVNA_ANTHROPIC_API_KEY` vložil vlastník.
 - Podrobné zadání (`ZADANI.md`), plán etapy 2 a souhrny (`_pro_chat/`) a návrh obrazovek (`navrh/`) jsou jen lokálně, mimo git.
@@ -88,7 +88,7 @@ Pořadí změnil vlastník 1. 1. 2027, rychlé přidávání knih jde dřív. Č
 
 1. Fotka police s novým promptem na iPhonu, nejlíp police se zadní řadou.
 2. Hromadný přesun vyzkoušet na iPhonu na skutečných knihách.
-3. Verze 7: kontrola v chatu, potom push do `main` a zkouška na iPhonu. Verze 8: rozložení pro počítač (zbytek etapy 2).
+3. Verzi 7 vyzkoušet na iPhonu. Verze 8: rozložení pro počítač (zbytek etapy 2).
 4. Etapa 5: prodej.
 5. Etapa 6: dokončení.
 
