@@ -14,7 +14,8 @@ Kurz 21 Kč/$ je předpoklad z 1. 1. 2027. Čistý čas je podle časů sezení,
 | Verze 7: pohled Police, obálky, žánry, další filtry (2. 1. 2027) | asi 20 min | předplatné; asi 65 tis. výstup, 4,0 mil. vstup (3,7 mil. z cache), ekvivalent asi 95 Kč | 0 | 0 min | beze změny, bez migrace |
 | Verze 7 nasazení, verze 8: rozložení pro počítač (2. 1. 2027) | asi 25 min | předplatné; asi 75 tis. výstup, 4,3 mil. vstup (4,0 mil. z cache), ekvivalent asi 95 Kč | 0 | 0 min | beze změny, bez migrace |
 | Verze 8 nasazení, verze 9: fotky polic na počítači (2. 1. 2027) | asi 20 min | předplatné; asi 50 tis. výstup, 4,0 mil. vstup (3,9 mil. z cache), ekvivalent asi 60 Kč | 0, v testech napodobeno | 0 min | beze změny, bez migrace |
-| **Celkem** | **asi 323 min** | **ekvivalent asi 1 215 Kč** | **7,97 Kč** | **0 Kč** | **0 Kč** |
+| Verze 9 nasazení, zákaz spojení testů na Supabase (2. 1. 2027) | asi 6 min | předplatné, ekvivalent asi 25 Kč | 0, v testech napodobeno | 0 min | beze změny, bez migrace |
+| **Celkem** | **asi 329 min** | **ekvivalent asi 1 240 Kč** | **7,97 Kč** | **0 Kč** | **0 Kč** |
 
 Ekvivalent je podle ceníku Claude Opus 5.6 (vstup 4 $, zápis do cache 8 $, čtení z cache 0,20 $, výstup 20 $ za milion tokenů). Skutečně se platí jen předplatné.
 
