@@ -97,8 +97,11 @@ test('žánry jsou předvyplněné, smazaný žánr knihu nesmaže', async () =>
   assert.equal((await jako(A, 'select * from knihovna.zanry')).length, 11);
   const z = (await jako(A, `insert into knihovna.zanry (nazev) values ('Zkušební') returning id`))[0].id;
   const k = (await jako(A, `insert into knihovna.knihy (nazev, misto_id, zanr_id) values ('Se žánrem', $1, $2) returning id`, [doma, z]))[0].id;
-  await jako(A, 'delete from knihovna.zanry where id = $1', [z]);
-  assert.equal((await jako(A, 'select zanr_id from knihovna.knihy where id = $1', [k]))[0].zanr_id, null);
+  const radek = async () => (await jako(A, 'select zanr_id, upraveno::text, upravil from knihovna.knihy where id = $1', [k]))[0], pred = await radek();
+  assert.equal((await jako(B, "delete from knihovna.zanry where id = $1 and nazev = 'Jiný' returning id", [z])).length, 0); // název mezitím změněný jinde
+  await jako(B, "delete from knihovna.zanry where id = $1 and nazev = 'Zkušební'", [z]);
+  const po = await radek(); // smazání žánru mění i podpis knihy, appka proto potom načítá data znovu
+  assert.equal(po.zanr_id, null); assert.notEqual(po.upraveno, pred.upraveno); assert.equal(po.upravil, B);
 });
 
 test('smazání účtu nechá knihy v soupisu', async () => {

@@ -146,3 +146,26 @@ test('filtr a řazení', () => {
   const r = [k(1, { nazev: 'Chata', autor: 'Adam Zlý' }), k(2, { nazev: 'Cíl', autor: 'Zora Čápová, Adam Abc' }), k(3, { nazev: 'Hora', autor: null }), k(4, { nazev: 'Čas', autor: 'Cílek, Jan', vytvoreno: '2027-01-01T10:00:00.5+00:00' })], s = (t) => K.serazene(r, t).map((x) => x.cislo);
   assert.deepEqual(s('nazev'), [2, 4, 3, 1]); assert.deepEqual(s('autor'), [4, 2, 1, 3]); assert.deepEqual(s('nove'), [4, 3, 2, 1]);
 });
+
+test('filtr: autor i jako spoluautor, nakladatel, jazyk a bez ISBN; napovídání podle slov bez diakritiky', () => {
+  const v = [{ id: 1, autor: 'Eva Áronová, Adam Zlý', nakladatel: 'Vzor', jazyk: 'čeština', isbn: '9788000000015' }, { id: 2, autor: 'adam zlý', nakladatel: 'vzor', jazyk: 'angličtina', isbn: null }, { id: 3, autor: null, nakladatel: null, jazyk: null, isbn: null }];
+  const c = (f) => K.filtruj(v, f).map((k) => k.id);
+  assert.deepEqual([c({ autor: 'Adam Zlý' }), c({ autor: 'Adam' }), c({ nakladatel: 'VZOR' }), c({ jazyk: 'čeština' }), c({ bezIsbn: true }), c({ autor: 'Adam Zlý', bezIsbn: true })], [[1, 2], [], [1, 2], [1], [2, 3], [2]]);
+  assert.deepEqual(K.jmenaAutoru(v), ['Adam Zlý', 'Eva Áronová']);
+  const n = ['Adam Zlý', 'Eva Áronová', 'Karel Čáp'];
+  assert.deepEqual([K.naseptej(n, 'zly a'), K.naseptej(n, 'aro'), K.naseptej(n, 'l'), K.naseptej(n, 'onov'), K.naseptej(n, ' ')], [['Adam Zlý'], ['Eva Áronová'], [], ['Eva Áronová'], []]);
+});
+test('vazba: stejný název má vždy stejný vzhled, hřbet má aspoň 44 px a barvy jsou rozložené', () => {
+  assert.deepEqual(K.vazba('Zahrada za mlhou'), { barva: 2, sirka: 52, vyska: 174 });
+  assert.deepEqual(K.vazba('  ZAHRADA za  mlhou'), K.vazba('Zahrada za mlhou'));
+  const pocty = Array(7).fill(0);
+  for (let i = 0; i < 7000; i++) { const v = K.vazba('Kniha číslo ' + i); pocty[v.barva]++; assert.ok(v.sirka >= 44 && v.sirka <= 56 && v.vyska >= 166 && v.vyska <= 188); }
+  assert.ok(Math.min(...pocty) > 800 && Math.max(...pocty) < 1200, pocty.join());
+});
+test('police: místo, místnost, regál, police a knihy podle názvu; bez regálu nebo police až na konci', () => {
+  const k = (cislo, nazev, misto_id, mistnost_id, regal, police) => ({ id: cislo, cislo, nazev, misto_id, mistnost_id, regal, police });
+  const r = K.naPolice([k(1, 'Ž', 'a', 'r2', 'Regál 1', 'Police 1'), k(2, 'B', 'b', null, 'Regál 1', 'Police 1'), k(3, 'Č', 'a', 'r1', 'Regál 10', 'Police 1'), k(4, 'C', 'a', 'r1', 'regál 2', 'police 1'), k(5, 'A', 'a', 'r1', 'Regál 2', 'Police 1'),
+    k(6, 'X', 'a', 'r1', 'Regál 2', null), k(7, 'D', 'a', 'r1', null, 'Police 1'), k(8, 'E', 'a', null, 'Regál 1', 'Police 1')], [{ id: 'a' }, { id: 'b' }], [{ id: 'r1' }, { id: 'r2' }]);
+  assert.deepEqual(r.map((p) => [p.regal, p.police, p.knihy.map((x) => x.id)]), [['Regál 2', 'Police 1', [5, 4]], ['Regál 10', 'Police 1', [3]], ['Regál 1', 'Police 1', [1]], ['Regál 1', 'Police 1', [8]], ['Regál 1', 'Police 1', [2]], [undefined, undefined, [7, 6]]]);
+  assert.equal(r.at(-1).zbytek, true);
+});

@@ -86,11 +86,44 @@
   }
   function filtruj(knihy, f) { // zanr a stav: '-' = nevyplněno
     const shodne = function (v, hledane) { return !hledane || (hledane === '-' ? !v : v === hledane); };
-    const regal = f.regal && klic(f.regal), police = f.police && klic(f.police);
+    const regal = f.regal && klic(f.regal), police = f.police && klic(f.police), autor = f.autor && klic(f.autor), nakladatel = f.nakladatel && klic(f.nakladatel), jazyk = f.jazyk && klic(f.jazyk);
     return knihy.filter(function (k) {
       return (!f.misto || k.misto_id === f.misto) && (!f.mistnost || k.mistnost_id === f.mistnost) && (!f.bezMistnosti || !k.mistnost_id) &&
-        (!regal || klic(k.regal) === regal) && (!police || klic(k.police) === police) && shodne(k.zanr_id, f.zanr) && shodne(k.stav, f.stav) && (!f.prodej || k.prodejni_stav === 'na_prodej');
+        (!regal || klic(k.regal) === regal) && (!police || klic(k.police) === police) && shodne(k.zanr_id, f.zanr) && shodne(k.stav, f.stav) && (!f.prodej || k.prodejni_stav === 'na_prodej') &&
+        (!autor || autori(k).some(function (a) { return klic(a) === autor; })) && (!nakladatel || klic(k.nakladatel) === nakladatel) && (!jazyk || klic(k.jazyk) === jazyk) && (!f.bezIsbn || !k.isbn);
     });
+  }
+  // Víc autorů je v jednom poli oddělených čárkou, filtr nabízí každého zvlášť
+  function autori(k) { return String(k.autor || '').split(',').map(text).filter(Boolean); }
+  function jmenaAutoru(knihy) { return nazvy([].concat.apply([], knihy.map(function (k) { return autori(k).map(function (a) { return { autor: a }; }); })), 'autor'); }
+  // Nabídka k napsanému textu: každé slovo musí být začátkem některého slova v názvu. Bez textu nic.
+  function naseptej(nazvy, psano) {
+    const slova = bezDia(psano).split(' ').filter(Boolean);
+    return slova.length ? nazvy.filter(function (n) { const casti = bezDia(n).split(/[^\p{L}\p{N}]+/u); return slova.every(function (s) { return casti.some(function (c) { return c.startsWith(s); }) || bezDia(n).includes(s) && s.length > 2; }); }) : [];
+  }
+
+  // Vzhled hřbetu a náhradní obálky se počítá jen z názvu, kniha ho proto má pořád stejný. Změna výpočtu by přebarvila celou knihovnu.
+  function vazba(nazev) {
+    let n = 2166136261;
+    for (const z of bezDia(nazev)) n = Math.imul(n ^ z.codePointAt(0), 16777619) >>> 0;
+    n = Math.imul(n ^ n >>> 15, 2246822507) >>> 0; n = (n ^ n >>> 13) >>> 0;
+    return { barva: n % 7, sirka: 44 + (n >>> 8) % 13, vyska: 166 + (n >>> 16) % 23 };
+  }
+  // Knihy po policích: místo a místnost podle pořadí v nastavení, pak regál a police. Na polici podle názvu.
+  // Kniha bez regálu nebo bez police patří do poslední skupiny (zbytek).
+  function naPolice(knihy, mista, mistnosti) {
+    const poradi = function (radky) { return new Map(radky.map(function (x, i) { return [x.id, i]; })); }, pm = poradi(mista), pr = poradi(mistnosti);
+    const skupiny = new Map(), zbytek = [];
+    serazene(knihy, 'nazev').forEach(function (k) {
+      if (!k.regal || !k.police) { zbytek.push(k); return; }
+      const c = JSON.stringify([k.misto_id, k.mistnost_id || null, klic(k.regal), klic(k.police)]);
+      if (!skupiny.has(c)) skupiny.set(c, { misto_id: k.misto_id, mistnost_id: k.mistnost_id || null, knihy: [] });
+      skupiny.get(c).knihy.push(k);
+    });
+    const r = Array.from(skupiny.values()), kde = function (p, x) { return p.has(x) ? p.get(x) : Infinity; }, rozdil = function (a, b) { return a === b ? 0 : a < b ? -1 : 1; };
+    r.forEach(function (p) { p.regal = nazvy(p.knihy, 'regal')[0]; p.police = nazvy(p.knihy, 'police')[0]; });
+    r.sort(function (a, b) { return rozdil(kde(pm, a.misto_id), kde(pm, b.misto_id)) || rozdil(kde(pr, a.mistnost_id), kde(pr, b.mistnost_id)) || podle(a.regal, b.regal) || podle(a.police, b.police); });
+    return zbytek.length ? r.concat({ zbytek: true, knihy: zbytek }) : r;
   }
   // Autor se řadí podle příjmení prvního autora, tedy podle posledního slova před čárkou. Bez autora až na konec.
   function prijmeni(autor) { const prvni = (text(autor) || '').split(',')[0].trim(); return prvni ? prvni.split(' ').pop() + ' ' + prvni : ''; }
@@ -119,5 +152,5 @@
   function den(cas) { // RRRR-MM-DD podle hodin zařízení
     return cas.getFullYear() + '-' + String(cas.getMonth() + 1).padStart(2, '0') + '-' + String(cas.getDate()).padStart(2, '0');
   }
-  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
+  g.K = { text, klic, bezDia, podle, nazvy, pouzite, hledac, filtruj, jmenaAutoru, naseptej, vazba, naPolice, serazene, sjednot, zmeny, cislo, pocet, knih, stejne, stejneNaPolici, rozmerFotky, zaloha, den };
 })(globalThis);

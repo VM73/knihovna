@@ -37,8 +37,8 @@ const ApiDemo = (function () {
         D[t].push(x); return x;
       }));
     },
-    zmen: async function (t, id, data, upraveno) {
-      const x = D[t].find(function (y) { return y.id === id && (!upraveno || y.upraveno === upraveno); });
+    zmen: async function (t, id, data, upraveno, puvodni) {
+      const x = D[t].find(function (y) { return y.id === id && (!upraveno || y.upraveno === upraveno) && Object.entries(puvodni || {}).every(function (p) { return y[p[0]] === p[1]; }); });
       return x ? kopie(Object.assign(x, data, t === 'knihy' || t === 'skeny' ? { upraveno: novyCas() } : {})) : null;
     },
     zmenVic: async function (t, radky, data) {
@@ -50,6 +50,7 @@ const ApiDemo = (function () {
     smaz: async function (t, id) {
       const i = D[t].findIndex(function (y) { return y.id === id; });
       if (i >= 0) D[t].splice(i, 1);
+      if (t === 'zanry') D.knihy.forEach(function (k) { if (k.zanr_id === id) Object.assign(k, { zanr_id: null, upraveno: novyCas() }); });
       if (t === 'mista') D.mistnosti = D.mistnosti.filter(function (m) { return m.misto_id !== id; });
       return i >= 0;
     },

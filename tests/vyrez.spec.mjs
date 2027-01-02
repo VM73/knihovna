@@ -12,6 +12,9 @@ test('výřez nezakryje záhlaví ani spodní lišty', async ({ page, context })
   await meze('Přesunout v liště', '[data-akce=presunVybrane]'); await page.locator('[data-akce=presunVybrane]').click();
   await meze('zpět u přesunu', '.zpet'); await page.locator('#f_police').fill('Police 9'); await page.getByRole('button', { name: 'Přesunout 5 knih' }).click();
   await meze('dialog', 'dialog'); await page.locator('dialog').getByRole('button', { name: 'Zrušit' }).click();
+  await page.goto('/?demo=1#/'); await page.getByRole('button', { name: 'Hotovo' }).click().catch(() => {});
+  await page.getByRole('button', { name: 'Police', exact: true }).click(); await page.locator('.hrbet').first().click(); await meze('Otevřít u povytažené knihy', '#vytazena .tl');
+  await page.goto('/?demo=1#/nastaveni/zanry'); await meze('zpět u žánrů', '.zpet');
   await page.goto('/?demo=1#/filtr'); await meze('zpět u filtru', '.zpet'); await meze('Zobrazit', '#zobrazit');
   await page.goto('/?demo=1#/pridat'); await meze('Vyfotit polici', '.foto');
 });

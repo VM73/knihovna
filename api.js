@@ -1,5 +1,5 @@
 /* Diagnostika, přihlášení a data. Publishable klíč je veřejný, data chrání RLS (sql/001_init.sql). */
-const VERZE = 6; // zvyšuj spolu s CACHE v sw.js
+const VERZE = 7; // zvyšuj spolu s CACHE v sw.js
 const Q = new URLSearchParams(location.search);
 const DEBUG = Q.get('debug') === '1';
 const DEMO = Q.get('demo') === '1'; // ?demo=1 = vymyšlené knihy jen v paměti, bez Supabase
@@ -152,8 +152,9 @@ const ApiSupabase = {
   radek: async function (t, id) { return (await dotaz('select 1 ' + t, db.from(t).select('*').eq('id', id))).data[0] || null; },
   vloz: async function (t, radky) { return (await dotaz('insert ' + t, db.from(t).insert(radky).select())).data; },
   // upraveno = původní hodnota jako text ze serveru (Date by ztratil mikrosekundy). null = mezitím změněno nebo smazáno.
-  zmen: async function (t, id, data, upraveno) {
-    let d = db.from(t).update(data).eq('id', id);
+  // puvodni = další podmínky { sloupec: hodnota } u tabulek, které upraveno nemají (žánry)
+  zmen: async function (t, id, data, upraveno, puvodni) {
+    let d = db.from(t).update(data).match(Object.assign({ id: id }, puvodni));
     if (upraveno) d = d.eq('upraveno', upraveno);
     return (await dotaz('update ' + t, d.select())).data[0] || null;
   },
@@ -162,8 +163,8 @@ const ApiSupabase = {
     return (await dotaz('update ' + radky.length + ' ' + t, db.from(t).update(data).or(radky.map(function (r) { return 'and(id.eq.' + r.id + ',upraveno.eq."' + r.upraveno + '")'; }).join(',')).select())).data;
   },
   radky: async function (t, id) { return (await dotaz('select ' + id.length + ' ' + t, db.from(t).select('*').in('id', id))).data; },
-  smaz: async function (t, id, upraveno) {
-    let d = db.from(t).delete().eq('id', id);
+  smaz: async function (t, id, upraveno, puvodni) {
+    let d = db.from(t).delete().match(Object.assign({ id: id }, puvodni));
     if (upraveno) d = d.eq('upraveno', upraveno);
     return (await dotaz('delete ' + t, d.select())).data.length > 0;
   },

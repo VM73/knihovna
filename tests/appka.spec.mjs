@@ -373,11 +373,13 @@ test('ukázka ?demo=1 nic neposílá a všechny obrazovky drží šířku v obou
   const { hlavicky, cizi, auth } = await mockSupabase(page);
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
-    for (const x of ['#/', '#/pridat', '#/pridat/rucne', '#/prodej', '#/mista', '#/nastaveni', '#/kniha/k0', '#/kniha/k0/uprava', '#/kniha/k0/presun']) {
-      await page.goto('/?demo=1' + x);
+    for (const x of ['#/', '#/pridat', '#/pridat/rucne', '#/prodej', '#/mista', '#/nastaveni', '#/nastaveni/zanry', '#/filtr', 'police', '#/kniha/k0', '#/kniha/k0/uprava', '#/kniha/k0/presun']) {
+      await page.goto('/?demo=1' + (x === 'police' ? '#/' : x));
+      await page.evaluate((p) => localStorage.setItem('knihovna-pohled', JSON.stringify(p)), x === 'police' ? 'police' : 'seznam');
       await page.reload();
       await expect(page.locator('h1')).toBeVisible();
       await expect(page.locator('main')).not.toContainText('Načítám');
+      if (x === 'police') await page.locator('.hrbet').first().click();
       await sirkaSedi(page);
       const slabe = await page.evaluate(() => { // kontrast textu proti nejbližšímu plnému pozadí
         const rgb = (c) => c.match(/[\d.]+/g).map(Number);

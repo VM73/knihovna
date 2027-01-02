@@ -170,9 +170,10 @@ export async function mockSupabase(page, { pristup = true, skeny = true, server 
       return hotovo(200, cil);
     }
     if (m === 'DELETE') {
-      const sloupec = { mista: 'misto_id', mistnosti: 'mistnost_id', zanry: 'zanr_id' }[t];
+      const sloupec = { mista: 'misto_id', mistnosti: 'mistnost_id' }[t];
       if (sloupec && cil.some((r) => store.knihy.some((k) => k[sloupec] === r.id))) return chyba(409, '23503', 'violates foreign key constraint');
       store[t] = store[t].filter((r) => !cil.includes(r));
+      if (t === 'zanry') for (const k of store.knihy) if (cil.some((r) => r.id === k.zanr_id)) Object.assign(k, { zanr_id: null, upravil: UID, upraveno: cas() }); // on delete set null spustí i trigger knihy_podpis
       if (t === 'mista') store.mistnosti = store.mistnosti.filter((r) => !cil.some((c) => c.id === r.misto_id));
       return hotovo(200, cil);
     }

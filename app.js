@@ -45,7 +45,7 @@ function popisChyby(e) {
   return 'Nepovedlo se to: ' + e.message;
 }
 const IKONY = {
-  dum: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', dolu: '<path d="M6 9l6 6 6-6"/>', zpet: '<path d="M15 5l-7 7 7 7"/>',
+  dum: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', dolu: '<path d="M6 9l6 6 6-6"/>', nahoru: '<path d="M6 15l6-6 6 6"/>', zpet: '<path d="M15 5l-7 7 7 7"/>',
   nastaveni: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'
 };
 function ikona(n, v) { return '<svg width="' + v + '" height="' + v + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IKONY[n] + '</svg>'; }
@@ -69,14 +69,15 @@ async function potvrd(nadpis, text, tlacitko, zpet) {
     '<button class="tl" value="">' + h(zpet || 'Zrušit') + '</button></div>')).volba === 'ano';
 }
 // Ptá se na název tak dlouho, dokud se neuloží nebo uživatel nezruší. Při chybě zůstane, co napsal.
-async function zeptejNaNazev(nadpis, hodnota, navic, uloz) {
+// dalsi = text třetího tlačítka, po jeho stisku vrátí 'navic'
+async function zeptejNaNazev(nadpis, hodnota, navic, uloz, dalsi) {
   let chyba = '', zvolene = [];
   for (;;) {
     const r = await dialog('<h2>' + h(nadpis) + '</h2><div class="pole"><label for="d_nazev">Název</label><input id="d_nazev" name="nazev" maxlength="80" autocomplete="off" autofocus value="' + h(hodnota) + '"></div>' +
       (navic.length ? '<div><p class="vedlejsi">Místnosti, další jde přidat později</p>' + navic.map(function (n) {
         return '<label class="zaskrt"><input type="checkbox" name="navic" value="' + h(n) + '"' + (zvolene.includes(n) ? ' checked' : '') + '>' + h(n) + '</label>'; }).join('') + '</div>' : '') +
-      '<p class="err" role="alert">' + h(chyba) + '</p><div class="vedle"><button class="tl hlavni" value="ano">Uložit</button><button class="tl" value="">Zrušit</button></div>');
-    if (r.volba !== 'ano') return;
+      '<p class="err" role="alert">' + h(chyba) + '</p><div class="vedle"><button class="tl hlavni" value="ano">Uložit</button><button class="tl" value="">Zrušit</button></div>' + (dalsi ? '<button class="tl pozor" value="navic">' + h(dalsi) + '</button>' : ''));
+    if (r.volba !== 'ano') return r.volba;
     hodnota = r.data.get('nazev'); zvolene = r.data.getAll('navic');
     const nazev = K.text(hodnota);
     if (!nazev) { chyba = 'Napiš název.'; continue; }
@@ -137,7 +138,7 @@ function jednoducha(obsah) { app.innerHTML = '<header class="zahlavi"><div class
 
 const TRASY = [
   [/^#\/$/, vKnihy], [/^#\/filtr$/, vFiltr], [/^#\/presun$/, vPresun], [/^#\/pridat$/, vSken], [/^#\/pridat\/rucne$/, function () { vFormular(null); }],
-  [/^#\/pridat\/vydani$/, vVydani], [/^#\/pridat\/kniha$/, function () { if (P) vFormular(null, false, P); else jdi('#/pridat'); }], [/^#\/prodej$/, vProdej], [/^#\/mista$/, vMista], [/^#\/nastaveni$/, vNastaveni],
+  [/^#\/pridat\/vydani$/, vVydani], [/^#\/pridat\/kniha$/, function () { if (P) vFormular(null, false, P); else jdi('#/pridat'); }], [/^#\/prodej$/, vProdej], [/^#\/mista$/, vMista], [/^#\/nastaveni$/, vNastaveni], [/^#\/nastaveni\/zanry$/, vZanry],
   [/^#\/pridat\/police$/, vCteni], [/^#\/police\/([^/]+)$/, vPolice], [/^#\/kniha\/([^/]+)\/vydani$/, function (id) { if (P && P.knihaId === id) vVydani(); else jdi('#/kniha/' + id); }],
   [/^#\/kniha\/([^/]+)$/, vDetail], [/^#\/kniha\/([^/]+)\/uprava$/, function (id) { vFormular(id, false, P && P.knihaId === id ? P : null); }], [/^#\/kniha\/([^/]+)\/presun$/, function (id) { vFormular(id, true); }]
 ];
@@ -173,7 +174,8 @@ addEventListener('hashchange', async function (e) {
   zalohaSoubor = null; upravaMist = false;
   render(); scrollTo(0, 0);
   const z = new URL(e.oldURL).hash.match(/^#\/kniha\/([^/]+)$/), radek = z && location.hash === '#/' && $('#seznam a[href="#/kniha/' + z[1] + '"]');
-  if (radek) radek.scrollIntoView({ block: 'center' }); // zpátky na knihu, ze které se uživatel vrací
+  const naPolici = z && location.hash === '#/' && $('.hrbet[aria-pressed=true]');
+  if (radek || naPolici) (radek || naPolici).scrollIntoView({ block: 'center' }); // zpátky na knihu, ze které se uživatel vrací
 });
 addEventListener('beforeunload', function (e) { if (F && spinavy()) e.preventDefault(); });
 
@@ -225,7 +227,7 @@ function vDetail(id) {
     ['Žánr', zanr && zanr.nazev], ['Sada', k.sada], ['Kusů', k.kusu > 1 ? k.kusu : null], ['Číslo', K.cislo(k.cislo)],
     ['Přidáno', [datum(k.vytvoreno), jmenoClena(k.pridal)].filter(Boolean).join(', ')],
     ['Upraveno', k.upraveno === k.vytvoreno ? null : [datum(k.upraveno), jmenoClena(k.upravil)].filter(Boolean).join(', ')]];
-  podstranka('Kniha', '#/', '<div><h2 class="nazev" id="nazev" style="font-size:28px">' + h(k.nazev) + '</h2>' + (k.podtitul ? '<p>' + h(k.podtitul) + '</p>' : '') + (k.autor ? '<p class="vedlejsi">' + h(k.autor) + '</p>' : '') + '</div>' +
+  podstranka('Kniha', '#/', '<div class="hlava-knihy">' + obalka(k, true) + '<div><h2 class="nazev" id="nazev">' + h(k.nazev) + '</h2>' + (k.podtitul ? '<p>' + h(k.podtitul) + '</p>' : '') + (k.autor ? '<p class="vedlejsi">' + h(k.autor) + '</p>' : '') + '</div></div>' +
     '<div class="karta"><dl>' + udaje.filter(function (u) { return u[1]; }).map(function (u) { return '<div><dt>' + u[0] + '</dt><dd>' + h(u[1]) + '</dd></div>'; }).join('') + '</dl></div>' +
     (k.knihovny_cz_id ? '' : '<button class="tl" data-akce="najdiUdaje" data-id="' + h(id) + '">Najít údaje na Knihovny.cz</button>') +
     '<div class="tlacitka siroka"><a class="tl hlavni" href="#/kniha/' + h(id) + '/uprava">Upravit</a><a class="tl" href="#/kniha/' + h(id) + '/presun">Přesunout</a>' +
@@ -600,6 +602,7 @@ async function smazMisto(el) {
 function vNastaveni() {
   podstranka('Nastavení', '#/', '<div class="karta vnitrek"><h2>Záloha</h2><p>Celý soupis včetně míst a místností v jednom souboru. Ulož ho mimo telefon, třeba do Souborů na iCloudu.</p>' +
     '<p class="err" id="zaloha-chyba" role="alert"></p><p id="zaloha-stav" role="status"></p><button class="tl hlavni" id="zaloha" data-akce="zalohuj">Stáhnout zálohu</button></div>' +
+    '<div class="karta vnitrek"><h2>Žánry</h2><p>Přidat, přejmenovat, seřadit nebo smazat.</p><a class="tl" href="#/nastaveni/zanry">Upravit žánry</a></div>' +
     '<div class="karta vnitrek"><h2>Účet</h2><p>Přihlášen jako <span id="ucet">' + h(DEMO ? 'ukázka' : uzivatel && uzivatel.email) + '</span></p>' + (DEMO ? '' : '<button class="tl" data-akce="odhlasit">Odhlásit</button>') + '</div>' +
     '<p class="vedlejsi mensi" id="verze">verze ' + VERZE + (DEMO ? ', ukázka s vymyšlenými knihami' : '') + '</p>');
 }
@@ -636,6 +639,7 @@ async function ulozZalohu() {
 /* ---------- Ovládání ---------- */
 const AKCE = {
   odhlasit: function (el) { el.disabled = true; odhlasit(); }, znovu: function () { location.reload(); },
+  vytahni: vytahni, pohled: prepniPohled, vyberHodnotu: vyberHodnotu,
   zrusFiltr: zrusFiltr, zrusVse: zrusVse, prepniFiltr: prepniFiltr, vymazFiltr: vymazFiltr,
   rezimVyberu: function () { V = V ? null : new Set(); ukazSeznam(); }, vyberVse: vyberVse, zrusVyber: function () { V = new Set(); ukazSeznam(); }, presunVybrane: function () { jdi('#/presun'); },
   skenuj: skenuj, vyberVydani: vyberVydani, hledejZnovu: hledejZnovu, najdiUdaje: najdiUdaje,
@@ -643,7 +647,8 @@ const AKCE = {
   upravRadek: upravRadek, radekOk: radekOk, volbaRadku: volbaRadku, pridejRadek: pridejRadek,
   smazKnihu: smazKnihu, nabidka: nabidka, vymazPole: vymazPole, presto: presto, aktualni: function () { jdi('#/kniha/' + F.id); },
   pridejMisto: pridejMisto, pridejMistnost: pridejMistnost, prejmenuj: prejmenuj, smazMisto: smazMisto,
-  upravMista: function () { upravaMist = !upravaMist; render(); }, zalohuj: zalohuj
+  upravMista: function () { upravaMist = !upravaMist; render(); }, zalohuj: zalohuj,
+  pridejZanr: pridejZanr, upravZanr: upravZanr, posunZanr: posunZanr
 };
 document.addEventListener('click', function (e) {
   const el = e.target.closest('[data-akce]');

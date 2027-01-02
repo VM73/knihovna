@@ -1,6 +1,8 @@
 /* Seznam knih: hledání, filtr, řazení, výběr a hromadný přesun. Vše běží nad načtenými knihami, server se volá jen při přesunu.
    Místo a místnost filtru jsou totéž co výběr v záhlaví, ostatní filtry drží do zavření appky. */
-const PRAZDNY_FILTR = { bezMistnosti: false, regal: null, police: null, zanr: null, stav: null, prodej: false };
+const PRAZDNY_FILTR = { bezMistnosti: false, regal: null, police: null, autor: null, nakladatel: null, jazyk: null, zanr: null, stav: null, prodej: false, bezIsbn: false };
+const PSANE = { autor: ['Autor', 'Takový autor v soupisu není.', 'Vyber autora z nabídky, nebo pole vymaž.'], nakladatel: ['Nakladatel', 'Takový nakladatel v soupisu není.', 'Vyber nakladatele z nabídky, nebo pole vymaž.'] };
+const NABIDKA_MAX = 8;
 const RAZENI = { nazev: 'Název', autor: 'Autor', nove: 'Naposledy přidané' };
 const STAVY = { jako_nova: 'Jako nová', dobra: 'Dobrá', opotrebena: 'Opotřebená', poskozena: 'Poškozená', '-': 'Stav nezadaný' };
 const DAVKA_PRESUNU = 30; // kolik knih v jednom dotazu, adresa dotazu (asi 4 kB) má omezenou délku
@@ -8,10 +10,14 @@ let L = null; // { q, filtr }
 let G = null; // rozepsaný filtr na obrazovce Filtr
 let V = null; // režim výběru: Set s id knih
 let M = null; // hromadný přesun: { knihy: řádky tak, jak je uživatel viděl, zprava }
-function zapomenSeznam() { L = { q: '', filtr: Object.assign({}, PRAZDNY_FILTR) }; G = V = M = null; }
+function zapomenSeznam() { L = { q: '', filtr: Object.assign({}, PRAZDNY_FILTR) }; G = V = M = vytazena = null; }
 zapomenSeznam();
 
-function celyFiltr() { const v = vyber(); return Object.assign({}, L.filtr, { misto: v.misto, mistnost: v.mistnost }); }
+function celyFiltr() {
+  const v = vyber();
+  if (L.filtr.zanr && L.filtr.zanr !== '-' && !podleId('zanry', L.filtr.zanr)) L.filtr.zanr = null; // žánr mezitím někdo smazal
+  return Object.assign({}, L.filtr, { misto: v.misto, mistnost: v.mistnost });
+}
 function nastavMisto(misto, mistnost) { // ze záhlaví i z filtru; regál a police patří k původnímu místu
   pamet('misto', { misto: misto || null, mistnost: mistnost || null });
   Object.assign(L.filtr, { bezMistnosti: false, regal: null, police: null });
@@ -21,11 +27,14 @@ function najdi(filtr) {
   return K.filtruj(S.knihy, filtr).filter(K.hledac(L.q, isbn.chyba ? null : isbn.isbn));
 }
 function razeni() { const r = pamet('razeni'); return RAZENI[r] ? r : 'nazev'; }
+// Hledání a výběr ukážou vždy seznam, uložená volba pohledu se tím nemění
+function pohled() { return !V && !K.text(L.q) && pamet('pohled') === 'police' ? 'police' : 'seznam'; }
+function prepniPohled(el) { pamet('pohled', el.dataset.pohled); ukazSeznam(); }
 function volby(polozky, vybrana) { return polozky.map(function (x) { return '<option value="' + h(x[0]) + '"' + (x[0] === (vybrana || '') ? ' selected' : '') + '>' + h(x[1]) + '</option>'; }).join(''); }
 function popisFiltru(f) { // [pole, text]
   const nazev = function (t, id) { const x = podleId(t, id); return x ? x.nazev : 'Neznámé'; };
   return [f.misto && ['misto', nazev('mista', f.misto)], f.mistnost && ['mistnost', nazev('mistnosti', f.mistnost)], f.bezMistnosti && ['bezMistnosti', 'Bez místnosti'], f.regal && ['regal', f.regal], f.police && ['police', f.police],
-    f.zanr && ['zanr', f.zanr === '-' ? 'Bez žánru' : nazev('zanry', f.zanr)], f.stav && ['stav', STAVY[f.stav]], f.prodej && ['prodej', 'Na prodej']].filter(Boolean);
+    f.autor && ['autor', f.autor], f.nakladatel && ['nakladatel', f.nakladatel], f.jazyk && ['jazyk', f.jazyk], f.zanr && ['zanr', f.zanr === '-' ? 'Bez žánru' : nazev('zanry', f.zanr)], f.stav && ['stav', STAVY[f.stav]], f.prodej && ['prodej', 'Na prodej'], f.bezIsbn && ['bezIsbn', 'Bez ISBN']].filter(Boolean);
 }
 
 /* ---------- Seznam ---------- */
@@ -35,8 +44,9 @@ function vKnihy() {
   const psal = document.activeElement && document.activeElement.id === 'hledat';
   hlavni('Knihy', '<div class="hledani"><input type="search" id="hledat" aria-label="Hledat název, autora, ISBN nebo číslo" placeholder="Název, autor, ISBN, číslo" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="' + h(L.q) + '">' +
     '<a class="tl" href="#/filtr" id="filtr"></a></div><div id="filtry"></div>' +
-    '<div class="nad-seznamem"><p id="nalezeno" role="status"></p><select id="razeni" aria-label="Řazení">' + volby(Object.entries(RAZENI), razeni()) + '</select><button class="text" data-akce="rezimVyberu" id="rezim"></button></div>' +
-    '<div id="vysledky"></div><div class="lista" id="vyber-lista" hidden></div>');
+    '<div><div class="nad-seznamem"><p id="nalezeno" role="status"></p><div class="pohledy" role="group" aria-label="Zobrazení knih"><button data-akce="pohled" data-pohled="police">Police</button><button data-akce="pohled" data-pohled="seznam">Seznam</button></div></div>' +
+    '<div class="nad-seznamem"><p class="vedlejsi mensi" id="poradi">Řazeno podle názvu, ne jako na polici.</p><select id="razeni" aria-label="Řazení">' + volby(Object.entries(RAZENI), razeni()) + '</select><button class="text" data-akce="rezimVyberu" id="rezim"></button></div></div>' +
+    '<div id="vysledky"></div><div class="lista" id="vytazena" hidden></div><div class="lista" id="vyber-lista" hidden></div>');
   const pole = $('#hledat');
   pole.addEventListener('input', function () { L.q = pole.value; ukazSeznam(); });
   pole.addEventListener('keydown', function (e) { if (e.key === 'Enter') pole.blur(); }); // schová klávesnici
@@ -47,18 +57,25 @@ function vKnihy() {
   if (psal) pole.focus();
 }
 function ukazSeznam() {
-  const f = celyFiltr(), filtry = popisFiltru(f), knihy = K.serazene(najdi(f), razeni()), hledaSe = filtry.length || K.text(L.q);
+  const f = celyFiltr(), filtry = popisFiltru(f), p = pohled(), naPolici = p === 'police', knihy = naPolici ? najdi(f) : K.serazene(najdi(f), razeni()), hledaSe = filtry.length || K.text(L.q);
   $('#filtr').textContent = filtry.length ? 'Filtr (' + filtry.length + ')' : 'Filtr';
   $('#filtry').innerHTML = hledaSe ? '<div class="stitky">' + filtry.map(function (x) { return '<button data-akce="zrusFiltr" data-pole="' + x[0] + '" aria-label="Zrušit filtr ' + h(x[1]) + '">' + h(x[1]) + '<span aria-hidden="true"> ×</span></button>'; }).join('') +
     '<button class="zrusit" data-akce="zrusVse">Zrušit vše</button></div>' : '';
   $('#nalezeno').innerHTML = '<strong id="pocet">' + K.knih(knihy.length) + '</strong>' + (hledaSe ? ' <span class="vedlejsi">z ' + S.knihy.length + '</span>' : '');
-  $('#vysledky').innerHTML = !knihy.length ? '<div class="karta prazdno">' + (hledaSe ? '<h2>Nic se nenašlo</h2><p class="vedlejsi">Zkus kratší slovo, nebo zruš filtr.</p>' : '') + '</div>' : '<div class="karta" id="seznam">' + knihy.map(function (k) {
-    const text = '<span class="nazev">' + h(k.nazev) + '</span>' + (k.autor ? '<span class="vedlejsi">' + h(k.autor) + '</span>' : '') + '<span class="vedlejsi mensi">' + h(umisteni(k)) + '</span>';
-    return V ? '<label class="kniha vyber"><input type="checkbox" value="' + h(k.id) + '"' + (V.has(k.id) ? ' checked' : '') + '><span>' + text + '</span></label>'
-      : '<a class="kniha" href="#/kniha/' + h(k.id) + '">' + text + '</a>';
-  }).join('') + '</div>';
+  document.querySelectorAll('[data-akce=pohled]').forEach(function (t) {
+    t.setAttribute('aria-pressed', String(t.dataset.pohled === p));
+    t.disabled = t.dataset.pohled === 'police' && !!(V || K.text(L.q)); // police jen bez hledání a výběru
+  });
+  $('#poradi').hidden = !naPolici; $('#razeni').hidden = naPolici;
   $('#rezim').textContent = V ? 'Hotovo' : 'Vybrat';
   ukazVyber();
+  if (naPolici && knihy.length) return ukazPolice(knihy);
+  $('#vysledky').innerHTML = !knihy.length ? '<div class="karta prazdno">' + (hledaSe ? '<h2>Nic se nenašlo</h2><p class="vedlejsi">Zkus kratší slovo, nebo zruš filtr.</p>' : '') + '</div>' : '<div class="karta" id="seznam">' + knihy.map(function (k) {
+    const text = '<span class="text-knihy"><span class="nazev">' + h(k.nazev) + '</span>' + (k.autor ? '<span class="vedlejsi">' + h(k.autor) + '</span>' : '') + '<span class="vedlejsi mensi">' + h(umisteni(k)) + '</span></span>', obal = obalka(k);
+    return V ? '<label class="kniha vyber"><input type="checkbox" value="' + h(k.id) + '"' + (V.has(k.id) ? ' checked' : '') + '>' + obal + text + '</label>'
+      : '<a class="kniha s-obalkou" href="#/kniha/' + h(k.id) + '">' + obal + text + '</a>';
+  }).join('') + '</div>';
+  ukazVytazenou();
 }
 function ukazVyber() {
   const lista = $('#vyber-lista');
@@ -80,14 +97,14 @@ function vyberVse() { najdi(celyFiltr()).forEach(function (k) { V.add(k.id); });
 /* ---------- Filtr ---------- */
 function vFiltr() {
   if (!S.mista.length) return jdi('#/');
-  if (!G) G = celyFiltr();
+  if (!G) G = novyFiltr(celyFiltr());
   const nazvy = function (p, f) { // jen názvy, které v dosavadním výběru opravdu jsou
     const n = K.nazvy(K.filtruj(S.knihy, f), p);
     if (G[p] && !n.some(function (x) { return K.klic(x) === K.klic(G[p]); })) G[p] = null;
     return [['', 'Všechny']].concat(n.map(function (x) { return [x, x]; }));
   };
   const umist = { misto: G.misto, mistnost: G.mistnost, bezMistnosti: G.bezMistnosti };
-  const regaly = nazvy('regal', umist), police = nazvy('police', Object.assign({ regal: G.regal }, umist));
+  const regaly = nazvy('regal', umist), police = nazvy('police', Object.assign({ regal: G.regal }, umist)), jazyky = nazvy('jazyk', {});
   const pole = function (p, popis, moznosti) { return '<div class="pole"><label for="g_' + p + '">' + popis + '</label><select id="g_' + p + '" name="' + p + '">' + moznosti + '</select></div>'; };
   const mistnosti = function (m) { return mistnostiMista(m.id).map(function (r) { return [r.id, r.nazev]; }); };
   const jen = function (p, popis) { return '<button type="button" data-akce="prepniFiltr" data-pole="' + p + '" aria-pressed="' + !!G[p] + '">' + popis + '</button>'; };
@@ -95,27 +112,54 @@ function vFiltr() {
     pole('misto', 'Místo', volby([['', 'Všechna místa']].concat(serad(S.mista).map(function (m) { return [m.id, m.nazev]; })), G.misto)) +
     pole('mistnost', 'Místnost', volby([['', 'Všechny']], G.mistnost) + (G.misto ? volby(mistnosti(podleId('mista', G.misto)), G.mistnost)
       : serad(S.mista).map(function (m) { const r = mistnosti(m); return r.length ? '<optgroup label="' + h(m.nazev) + '">' + volby(r, G.mistnost) + '</optgroup>' : ''; }).join(''))) +
-    pole('regal', 'Regál', volby(regaly, G.regal)) + pole('police', 'Police', volby(police, G.police)) + '</div><div class="karta vnitrek">' +
+    pole('regal', 'Regál', volby(regaly, G.regal)) + pole('police', 'Police', volby(police, G.police)) + '</div><div class="karta vnitrek">' + polePsane('autor') + polePsane('nakladatel') +
+    pole('jazyk', 'Jazyk', volby(jazyky, G.jazyk)) +
     pole('zanr', 'Žánr', volby([['', 'Všechny']].concat(serad(S.zanry).map(function (z) { return [z.id, z.nazev]; }), [['-', 'Bez žánru']]), G.zanr)) +
     pole('stav', 'Stav knihy', volby([['', 'Všechny']].concat(Object.entries(STAVY)), G.stav)) + '</div>' +
-    '<div><h2>Ukázat jen</h2><div class="stitky" style="margin-top:10px">' + jen('prodej', 'Na prodej') + jen('bezMistnosti', 'Bez místnosti') + '</div></div>' +
-    '<div class="lista"><div class="vedle uzsi"><button type="button" class="tl" data-akce="vymazFiltr">Vymazat</button><button class="tl hlavni" id="zobrazit">Zobrazit ' + K.pocet(najdi(G).length, 'knihu', 'knihy', 'knih') + '</button></div></div></form>');
+    '<div><h2>Ukázat jen</h2><div class="stitky" style="margin-top:10px">' + jen('prodej', 'Na prodej') + jen('bezMistnosti', 'Bez místnosti') + jen('bezIsbn', 'Bez ISBN') + '</div></div>' +
+    '<div class="lista"><div class="vedle uzsi"><button type="button" class="tl" data-akce="vymazFiltr">Vymazat</button><button class="tl hlavni" id="zobrazit">' + textZobrazit() + '</button></div></div></form>');
   const frm = $('#frm');
   frm.addEventListener('change', function (e) {
     const p = e.target.name;
+    if (PSANE[p]) return; // vyřídí input
     G[p] = e.target.value || null;
     if (p === 'misto') G.mistnost = null;
     if (p === 'mistnost' && G.mistnost) { G.misto = podleId('mistnosti', G.mistnost).misto_id; G.bezMistnosti = false; }
     prekresliFiltr('#g_' + p);
   });
+  frm.addEventListener('input', function (e) {
+    const p = e.target.name;
+    if (!PSANE[p]) return;
+    G.psano[p] = e.target.value;
+    G[p] = hodnotyPole(p).find(function (x) { return K.bezDia(x) === K.bezDia(e.target.value); }) || null;
+    $('#n_' + p).innerHTML = nabidkaPole(p); $('#e_' + p).textContent = '';
+    $('#zobrazit').textContent = textZobrazit();
+  });
   frm.addEventListener('submit', function (e) {
     e.preventDefault();
-    const g = G;
+    const g = G, nevybrane = Object.keys(PSANE).find(function (p) { return !G[p] && K.text(G.psano[p]); });
+    if (nevybrane) { $('#e_' + nevybrane).textContent = PSANE[nevybrane][2]; $('#g_' + nevybrane).focus(); return; }
     nastavMisto(g.misto, g.mistnost);
     Object.keys(PRAZDNY_FILTR).forEach(function (p) { L.filtr[p] = g[p]; });
     jdi('#/');
   });
 }
+function novyFiltr(f) { return Object.assign(f, { psano: { autor: f.autor || '', nakladatel: f.nakladatel || '' } }); }
+function textZobrazit() { return 'Zobrazit ' + K.pocet(najdi(G).length, 'knihu', 'knihy', 'knih'); }
+// Autor a nakladatel: píše se, ale platí jen hodnota, která v soupisu opravdu je
+function hodnotyPole(p) { return p === 'autor' ? K.jmenaAutoru(S.knihy) : K.nazvy(S.knihy, p); }
+function nabidkaPole(p) {
+  if (G[p] || !K.text(G.psano[p])) return '';
+  const n = K.naseptej(hodnotyPole(p), G.psano[p]);
+  if (!n.length) return '<p class="vedlejsi mensi">' + PSANE[p][1] + '</p>';
+  return '<div class="stitky">' + n.slice(0, NABIDKA_MAX).map(function (x) { return '<button type="button" data-akce="vyberHodnotu" data-pole="' + p + '" data-hodnota="' + h(x) + '">' + h(x) + '</button>'; }).join('') + '</div>' +
+    (n.length > NABIDKA_MAX ? '<p class="vedlejsi mensi">A ještě ' + (n.length - NABIDKA_MAX) + ', piš dál.</p>' : '');
+}
+function polePsane(p) {
+  return '<div class="pole"><label for="g_' + p + '">' + PSANE[p][0] + '</label><input type="search" id="g_' + p + '" name="' + p + '" value="' + h(G.psano[p]) + '" placeholder="Všichni, nebo začni psát" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="e_' + p + '">' +
+    '<div id="n_' + p + '" role="status">' + nabidkaPole(p) + '</div><p class="err" id="e_' + p + '" role="alert"></p></div>';
+}
+function vyberHodnotu(el) { const p = el.dataset.pole; G[p] = G.psano[p] = el.dataset.hodnota; prekresliFiltr('#zobrazit'); }
 function prekresliFiltr(kam) { const y = scrollY; vFiltr(); scrollTo(0, y); $(kam).focus({ preventScroll: true }); }
 function prepniFiltr(el) {
   const p = el.dataset.pole;
@@ -123,7 +167,7 @@ function prepniFiltr(el) {
   if (p === 'bezMistnosti' && G[p]) G.mistnost = null;
   prekresliFiltr('[data-pole=' + p + ']');
 }
-function vymazFiltr() { G = Object.assign({ misto: null, mistnost: null }, PRAZDNY_FILTR); prekresliFiltr('[data-akce=vymazFiltr]'); }
+function vymazFiltr() { G = novyFiltr(Object.assign({ misto: null, mistnost: null }, PRAZDNY_FILTR)); prekresliFiltr('[data-akce=vymazFiltr]'); }
 
 /* ---------- Hromadný přesun ---------- */
 // M.cil obsahuje jen to, co se má změnit: pole v něm není = beze změny, null = vymazat.

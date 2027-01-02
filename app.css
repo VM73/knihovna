@@ -40,6 +40,7 @@ a { color: var(--odkaz); }
 .zahlavi > div, main { max-width: 720px; margin: 0 auto; }
 .zahlavi .radek { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .zahlavi .radek h1 { flex: 0 1 auto; }
+.zahlavi .radek h1:has(+ .vpravo) { flex: none; } /* „Knihovna“ se nesmí lámat, zkrátí se název místa */
 .zahlavi a, .zahlavi button { color: var(--zahlavi-text); }
 .zahlavi .ikona { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; color: #E3C58A; }
 .zahlavi .ikona.zpet { margin-left: -12px; }
@@ -71,8 +72,48 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-
 .kniha .nazev { font-size: 20px; }
 .kniha .mensi, .mensi { font-size: 15px; }
 
+/* Kožená vazba: hřbet na polici a náhradní obálka. Barvy jsou v obou režimech stejné. */
+.vazba { background-color: var(--barva); color: #F0D493; --zlato: #C59B4E; font-family: 'EB Garamond', Georgia, serif; font-weight: 600; }
+.v0 { --barva: #6E1F24; } .v1 { --barva: #2F4636; } .v2 { --barva: #26374D; } .v3 { --barva: #5B3A22; } .v4 { --barva: #2A2422; } .v5 { --barva: #754A16; }
+.v6 { --barva: #E9DBBB; color: #4A2418; --zlato: #8C6A3A; }
+.obalka { width: 52px; height: 76px; flex: none; display: flex; padding: 5px 5px 5px 8px; border-radius: 2px 4px 4px 2px; background-image: linear-gradient(90deg, rgba(0,0,0,.35), rgba(255,255,255,.12) 9%, rgba(0,0,0,0) 14%); font-size: 22px; line-height: 1; }
+.obalka > span { flex: 1; display: grid; place-items: center; border: 1px solid var(--zlato); border-radius: 1px; }
+.obalka.velka { width: 96px; height: 140px; padding: 8px 8px 8px 14px; font-size: 42px; }
+.hlava-knihy { display: flex; gap: 16px; align-items: center; }
+.hlava-knihy > div { flex: 1; min-width: 0; }
+#nazev { font-size: clamp(24px, 7vw, 28px); }
+
+/* Pohled Police. Každá řada hřbetů je vysoká 209 px, z toho lišta 11 px; lištu kreslí opakované pozadí. */
+#police { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#police > h2:not(:first-child) { margin-top: 10px; }
+h3 { margin: 0; font: 600 19px/1.15 'EB Garamond', Georgia, serif; overflow-wrap: anywhere; }
+.police { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+.popis-police { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.popis-police span { flex: none; }
+.hrbety { display: flex; flex-wrap: wrap; column-gap: 2px; padding: 0 6px; background: repeating-linear-gradient(transparent 0 198px, #7A5235 198px, #57361F 209px); }
+.hrbet { height: 209px; flex: none; display: flex; align-items: flex-end; padding: 0 0 11px; border: 0; background: none; cursor: pointer; scroll-margin: 12px 0 150px; }
+.hrbet .vazba { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; border-radius: 3px 3px 1px 1px; background-image: linear-gradient(90deg, rgba(0,0,0,.34), rgba(255,255,255,.10) 28%, rgba(0,0,0,0) 62%, rgba(0,0,0,.34)); }
+.hrbet .vazba::before, .hrbet .vazba::after { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border: solid var(--zlato); border-width: 1px 0; }
+.hrbet .vazba::after { top: auto; bottom: 9px; }
+.hrbet .vazba > span { max-height: calc(100% - 34px); writing-mode: vertical-rl; transform: rotate(180deg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.hrbet[aria-pressed=true] .vazba { transform: translateY(-9px); }
+.hrbet[aria-pressed=true] .vazba { box-shadow: 0 0 0 2px #B8893B; }
+#vytazena .karta { display: flex; align-items: center; gap: 14px; padding: 12px 14px; }
+#vytazena .karta > div { flex: 1; min-width: 0; }
+#vytazena .karta > div p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#vytazena .nazev { font-size: 20px; }
+#vytazena .tl { width: auto; flex: none; }
+.pohledy { display: flex; margin-left: auto; flex: none; border: 1px solid var(--ram); border-radius: 8px; overflow: hidden; }
+.pohledy button { min-height: 44px; padding: 0 12px; border: 0; background: var(--karta); color: var(--text); font: inherit; cursor: pointer; }
+.pohledy button[aria-pressed=true] { background: var(--kuze); color: var(--na-kuzi); font-weight: 700; }
+.pohledy button:disabled { color: var(--vedlejsi); opacity: .55; cursor: default; }
+#poradi { flex: 1; }
+.nad-seznamem #rezim { margin-left: auto; }
+
 /* Seznam: hledání, filtry, výběr */
-.kniha > span, .kniha.vyber > span > span { display: block; overflow-wrap: anywhere; }
+.kniha.s-obalkou { display: flex; align-items: center; gap: 14px; }
+.text-knihy { flex: 1; min-width: 0; }
+.kniha > .text-knihy, .text-knihy > span { display: block; overflow-wrap: anywhere; }
 .hledani { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .hledani .tl { width: auto; }
 .hledani input { width: 100%; min-width: 0; min-height: 50px; padding: 0 12px; border: 1px solid var(--ram); border-radius: 8px; background: var(--karta); color: var(--text); font: inherit; appearance: none; }
@@ -81,13 +122,12 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-
 .nad-seznamem { display: flex; align-items: center; gap: 4px; }
 .vedle.uzsi { grid-template-columns: auto minmax(0, 1fr); }
 .vedle.uzsi .tl { width: 100%; }
-#nalezeno { flex: 1 0 auto; }
+#nalezeno { flex: 1; }
 #pocet { font: 600 21px/1.15 'EB Garamond', Georgia, serif; }
 .nad-seznamem select { min-height: 44px; min-width: 0; text-overflow: ellipsis; padding: 0 6px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; }
 .nad-seznamem .text, .stitky .zrusit { min-height: 44px; min-width: 44px; padding: 0 6px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; cursor: pointer; }
-#seznam .kniha { content-visibility: auto; contain-intrinsic-size: auto 90px; }
+#seznam .kniha { content-visibility: auto; contain-intrinsic-size: auto 98px; }
 .kniha.vyber { display: flex; align-items: center; gap: 14px; cursor: pointer; }
-.kniha.vyber > span { flex: 1; min-width: 0; }
 .kniha.vyber input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--kuze); }
 .kniha.vyber:has(input:checked) { background: var(--vybrano); }
 details ul { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
@@ -127,6 +167,10 @@ button.kniha { width: 100%; display: grid; gap: 2px; border-width: 0 0 1px; back
 .volba .jmeno { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .volba .nazev { font-size: 21px; }
 .volba .male { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--odkaz); font: inherit; font-weight: 700; cursor: pointer; }
+.volba.zanr { gap: 2px; padding-right: 6px; }
+.volba.zanr .mensi { display: block; }
+.volba .male:disabled { opacity: .35; cursor: default; }
+.volba .male svg { display: block; margin: auto; }
 
 /* Formuláře */
 .pole { display: grid; gap: 4px; }
@@ -159,7 +203,7 @@ dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
 dialog p { white-space: pre-line; }
 #vymaze { color: var(--chyba); font-weight: 700; }
 #vymaze:empty { display: none; }
-.presun input::placeholder { color: var(--vedlejsi); opacity: 1; }
+.pole input::placeholder { color: var(--vedlejsi); opacity: 1; }
 dialog::backdrop { background: rgba(20, 10, 4, .55); }
 .zaskrt { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .zaskrt input { width: 22px; height: 22px; accent-color: var(--kuze); flex: none; }
@@ -167,4 +211,5 @@ dialog::backdrop { background: rgba(20, 10, 4, .55); }
 #hlaska { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 8px; background: #24150D; color: #F3DFB4; font-weight: 700; z-index: 2; pointer-events: none; }
 #debug { position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh; overflow: auto; padding: 8px; background: #111; color: #ddd; font: 12px/1.4 monospace; border: 2px solid #A98F6B; overflow-wrap: anywhere; z-index: 1; }
 #debug.chyba { border-color: #f33; }
+@media (max-width: 359px) { .misto { padding: 0 8px; gap: 5px; } .misto svg:first-child { display: none; } }
 @media (min-width: 560px) { .tlacitka.siroka { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
